@@ -4,6 +4,9 @@ let campaignFilter = 'all';
 let logFilter = 'all';
 let logTab = 'message';
 let settingsLoaded = false;
+let lastProfilesHtml = '';
+let lastConnectHtml = '';
+let refreshTimer = null;
 
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
@@ -12,6 +15,50 @@ async function api(path, options = {}) {
   return data;
 }
 function activeId() { return state.activeProfileId; }
+function setAddStatus(message) {
+  const el = document.getElementById('addAccountStatus');
+  if (el) el.textContent = message || '';
+}
+function focusAddAccountForm() {
+  showPage('accounts');
+  const nameInput = document.getElementById('profileName');
+  const phoneInput = document.getElementById('profilePhone');
+  const target = nameInput && !nameInput.value.trim() ? nameInput : phoneInput;
+  setTimeout(() => {
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.focus({ preventScroll: true });
+  }, 60);
+}
+async function addAccountFromForm() {
+  const nameInput = document.getElementById('profileName');
+  const phoneInput = document.getElementById('profilePhone');
+  const button = document.getElementById('addProfile');
+  const name = nameInput.value.trim();
+  const phone = phoneInput.value.trim();
+  if (!name && !phone) {
+    setAddStatus('Pehle account name ya phone number likho.');
+    focusAddAccountForm();
+    return null;
+  }
+  button.disabled = true;
+  setAddStatus('Account add ho raha hai...');
+  try {
+    const profile = await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: name || 'Main WhatsApp', phone }) });
+    await refresh();
+    setAddStatus('Account add ho gaya. Ab us account par QR Connect ya Number Code bhejo dabao.');
+    return profile;
+  } catch (error) {
+    setAddStatus(`Account add nahi hua: ${error.message}`);
+    throw error;
+  } finally {
+    button.disabled = false;
+  }
+}
+async function ensureActiveProfile() {
+  if (activeId()) return activeId();
+  await addAccountFromForm();
+  return activeId();
+}
 function selectedGroups() { return [...document.querySelectorAll('.group-check:checked, .target-check:checked')].map((el) => el.value); }
 function payload() {
   return {
@@ -149,9 +196,17 @@ function renderDashboard() {
   }
 }
 function renderProfiles() {
-  document.getElementById('profiles').innerHTML = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${p.status === 'ready' ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${p.status === 'ready' ? 'running' : ''}">${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<img class="qr" src="${p.qrDataUrl}">` : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button onclick="startProfileById('${p.id}')">QR Connect</button><button onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${p.status === 'ready' ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${p.status === 'ready' ? 'running' : ''}">${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">QR ban raha hai, kuch second ruko...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  if (profilesHtml !== lastProfilesHtml) {
+    document.getElementById('profiles').innerHTML = profilesHtml;
+    lastProfilesHtml = profilesHtml;
+  }
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
-  document.getElementById('connectBox').innerHTML = active?.qrDataUrl ? `<img class="qr" src="${active.qrDataUrl}">` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : '<button onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
+  const connectHtml = active?.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${active.qrDataUrl}"></div><p class="qr-status">QR ready hai. WhatsApp > Linked Devices se scan karo.</p>` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : active?.status === 'starting' ? '<p class="qr-status">QR ban raha hai, kuch second ruko...</p>' : active?.error ? `<p class="qr-status">QR nahi bana: ${active.error}</p><button type="button" onclick="document.getElementById('startProfile').click()">Dobara QR banao</button>` : '<button type="button" onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
+  if (connectHtml !== lastConnectHtml) {
+    document.getElementById('connectBox').innerHTML = connectHtml;
+    lastConnectHtml = connectHtml;
+  }
   if (document.getElementById('acctTotal')) {
     document.getElementById('acctTotal').textContent = state.profiles.length;
     document.getElementById('acctConnected').textContent = state.profiles.filter((p) => p.status === 'ready').length;
@@ -160,8 +215,33 @@ function renderProfiles() {
   if (document.getElementById('autoBotToggle')) document.getElementById('autoBotToggle').textContent = `Bot Active: ${state.settings?.autoReplyEnabled === false ? 'OFF' : 'ON'}`;
 }
 async function setActive(id) { await api('/api/active-profile', { method: 'POST', body: JSON.stringify({ id }) }); refresh(); }
-async function startProfileById(id) { await setActive(id); await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' }); showPage('accounts'); refresh(); }
-async function pairingCodeById(id) { await setActive(id); const p = state.profiles.find((x) => x.id === id); await api(`/api/profiles/${id}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone: p?.phone }) }); showPage('accounts'); refresh(); }
+async function startProfileById(id) {
+  try {
+    await setActive(id);
+    await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' });
+    showPage('accounts');
+    await refresh();
+  } catch (error) {
+    setAddStatus(`QR start nahi hua: ${error.message}`);
+  }
+}
+async function pairingCodeById(id) {
+  try {
+    await setActive(id);
+    const p = state.profiles.find((x) => x.id === id);
+    const phone = p?.phone || document.getElementById('profilePhone').value.trim();
+    if (!phone) {
+      setAddStatus('Number Code ke liye pehle phone number likho.');
+      focusAddAccountForm();
+      return;
+    }
+    await api(`/api/profiles/${id}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone }) });
+    showPage('accounts');
+    await refresh();
+  } catch (error) {
+    setAddStatus(`Number Code nahi bana: ${error.message}`);
+  }
+}
 async function logoutProfileById(id) { await api(`/api/profiles/${id}/logout`, { method: 'POST', body: '{}' }); refresh(); }
 async function removeProfileById(id) { await fetch(`/api/profiles/${id}`, { method: 'DELETE' }); refresh(); }
 async function stopSchedule(id) { await api(`/api/schedules/${id}/stop`, { method: 'POST', body: '{}' }); refresh(); }
@@ -185,7 +265,7 @@ document.getElementById('docsBtn').onclick = () => { document.getElementById('dr
 document.getElementById('checkUpdatesBtn').onclick = async () => { const v = await api('/api/version'); document.getElementById('drawerResult').textContent = `Version ${v.version}. Update available: ${v.updateAvailable ? 'haan' : 'nahi'}`; };
 document.getElementById('drawerLogout').onclick = async () => { if (activeId()) await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('manageAccounts').onclick = () => showPage('accounts');
-document.getElementById('addNewAccount').onclick = () => document.getElementById('profileName').focus();
+document.getElementById('addNewAccount').onclick = focusAddAccountForm;
 document.getElementById('openAccounts').onclick = () => showPage('accounts');
 document.getElementById('openAccountsPanel').onclick = () => showPage('accounts');
 document.getElementById('dashSend').onclick = () => showPage('sender');
@@ -194,7 +274,7 @@ document.getElementById('dashAutoReply').onclick = () => { showPage('settings');
 document.getElementById('dashSettings').onclick = () => showPage('settings');
 document.getElementById('viewAllCampaigns').onclick = () => showPage('campaigns');
 document.getElementById('overviewRange').onchange = renderDashboard;
-document.getElementById('dashAddAccount').onclick = () => { showPage('accounts'); document.getElementById('profileName').focus(); };
+document.getElementById('dashAddAccount').onclick = focusAddAccountForm;
 document.getElementById('dashImport').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
 document.getElementById('quickAddContacts').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); };
 document.getElementById('quickUseTemplate').onclick = () => { showPage('settings'); showPanel('templatesPanel'); };
@@ -203,9 +283,34 @@ document.getElementById('quickReports').onclick = () => showPage('logs');
 document.getElementById('dashBell').onclick = () => showPage('logs');
 document.getElementById('sidebarReports').onclick = () => showPage('logs');
 
-document.getElementById('addProfile').onclick = async () => { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value, phone: profilePhone.value }) }); refresh(); };
-document.getElementById('startProfile').onclick = async () => { if (!activeId()) { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value || 'Main WhatsApp', phone: profilePhone.value }) }); await refresh(); } await api(`/api/profiles/${activeId()}/start`, { method: 'POST', body: '{}' }); refresh(); };
-document.getElementById('pairingCode').onclick = async () => { if (!activeId()) { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value || 'Main WhatsApp', phone: profilePhone.value }) }); await refresh(); } const active = state.profiles.find((p) => p.id === activeId()); await api(`/api/profiles/${activeId()}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone: profilePhone.value || active?.phone }) }); refresh(); };
+document.getElementById('addProfile').onclick = () => addAccountFromForm().catch(() => {});
+document.getElementById('startProfile').onclick = async () => {
+  try {
+    const id = await ensureActiveProfile();
+    if (!id) return;
+    await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' });
+    await refresh();
+  } catch (error) {
+    setAddStatus(`QR start nahi hua: ${error.message}`);
+  }
+};
+document.getElementById('pairingCode').onclick = async () => {
+  try {
+    const id = await ensureActiveProfile();
+    if (!id) return;
+    const active = state.profiles.find((p) => p.id === id);
+    const phone = document.getElementById('profilePhone').value.trim() || active?.phone;
+    if (!phone) {
+      setAddStatus('Number Code ke liye pehle phone number likho.');
+      focusAddAccountForm();
+      return;
+    }
+    await api(`/api/profiles/${id}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone }) });
+    await refresh();
+  } catch (error) {
+    setAddStatus(`Number Code nahi bana: ${error.message}`);
+  }
+};
 document.getElementById('logoutProfile').onclick = async () => { await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('removeProfile').onclick = async () => { await fetch(`/api/profiles/${activeId()}`, { method: 'DELETE' }); refresh(); };
 
@@ -251,5 +356,9 @@ window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault
 document.getElementById('downloadApp').onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return; } alert('App install ke liye browser menu me “Install app” ya “Add to Home screen” dabao. Website HTTPS/localhost par khuli ho to app phone me install ho jayega.'); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 document.getElementById('refresh').onclick = refresh;
-refresh();
-setInterval(refresh, 5000);
+async function refreshLoop() {
+  try { await refresh(); } catch {}
+  const needsFastPoll = (state.profiles || []).some((p) => ['starting', 'qr', 'pairing_code'].includes(p.status));
+  refreshTimer = setTimeout(refreshLoop, needsFastPoll ? 2000 : 5000);
+}
+refreshLoop();

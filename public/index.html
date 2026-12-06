@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>WhatsApp Agent Sender</title>
-  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="manifest" href="/manifest.webmanifest?v=20261206-mobilefix">
   <meta name="theme-color" content="#0b5ed7">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=20261206-mobilefix">
 </head>
 <body>
   <div class="phone-shell">
@@ -96,9 +96,10 @@
       </div>
 
       <div id="page-accounts" class="page">
-        <button id="addNewAccount" class="full-btn">+ Add New WhatsApp Account</button>
+        <button type="button" id="addNewAccount" class="full-btn">+ Add New WhatsApp Account</button>
         <section class="card">
-          <div class="row"><input id="profileName" placeholder="Account name, jaise Main Business"><input id="profilePhone" placeholder="Phone with country code"><button id="addProfile">Add account</button></div>
+          <div class="row add-account-form"><input id="profileName" type="text" autocomplete="off" placeholder="Account name, jaise Main Business"><input id="profilePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone with country code, jaise +91..."><button type="button" id="addProfile">Add account</button></div>
+          <p id="addAccountStatus" class="muted" role="status" aria-live="polite"></p>
           <div id="profiles"></div>
           <div class="stats"><div><b id="acctTotal">0</b><span>Total Accounts</span></div><div><b id="acctConnected">0</b><span>Connected</span></div><div><b id="acctDisconnected">0</b><span>Disconnected</span></div></div>
         </section>
@@ -113,8 +114,8 @@
         </div>
         <section class="card">
           <div class="step-head"><span class="step">1</span><div><h2>Connect WhatsApp</h2><p>Scan the QR code or enter your WhatsApp number to connect securely</p></div></div>
-          <div class="two-btns"><button id="startProfile">Scan QR Code</button><button id="pairingCode" class="light-btn">Use Phone Number</button></div>
-          <div class="qr-box"><div class="qr-icon">▦</div><h3>Scan WhatsApp QR Code</h3><p>Open WhatsApp on your phone → Tap Linked Devices → Scan this QR Code</p><div id="connectBox"></div></div>
+          <div class="two-btns"><button type="button" id="startProfile">Scan QR Code</button><button type="button" id="pairingCode" class="light-btn">Use Phone Number</button></div>
+          <div class="qr-box"><div class="qr-icon">▦</div><h3>Scan WhatsApp QR Code</h3><p>Open WhatsApp on your phone → Tap Linked Devices → Scan this QR Code. Agar ye app usi phone par khula hai, to QR dusre device se scan karo ya “Use Phone Number” wala pairing code use karo.</p><div id="connectBox"></div></div>
         </section>
 
         <section class="card">
@@ -271,6 +272,6 @@
       <div class="desktop-only sidebar-user"><span class="avatar">DJ</span><div><b>Devesh Jain</b><small>WhatsApp Agent Sender</small></div></div>
     </nav>
   </div>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=20261206-mobilefix"></script>
 </body>
 </html>

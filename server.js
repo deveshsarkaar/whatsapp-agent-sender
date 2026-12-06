@@ -15,7 +15,13 @@ const timers = new Map();
 const addTimers = new Map();
 
 app.use(express.json({ limit: '2mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, filePath) {
+    if (/\.(html|js|css|webmanifest)$/.test(filePath) || filePath.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 function activeProfileId(req) {
   return req.body?.profileId || req.query?.profileId || manager.profiles().activeProfileId;
@@ -378,7 +384,7 @@ if (require.main === module) {
   for (const job of readJson('add-jobs.json', [])) {
     if (job.enabled) startAddJob(job);
   }
-  app.listen(port, () => console.log(`WhatsApp Agent Sender running at http://localhost:${port}`));
+  app.listen(port, '0.0.0.0', () => console.log(`WhatsApp Agent Sender running on port ${port}`));
 }
 
 module.exports = app;

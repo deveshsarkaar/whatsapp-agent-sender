@@ -1,6 +1,8 @@
+const path = require('path');
 const QRCode = require('qrcode');
 const { Client, LocalAuth } = require('whatsapp-web.js');
-const { readJson, writeJson, appendLog } = require('./store');
+const { DATA_DIR, readJson, writeJson, appendLog } = require('./store');
+const { normalizePhone } = require('./phone');
 
 class WhatsAppManager {
   constructor() {
@@ -39,24 +41,36 @@ class WhatsAppManager {
   }
 
   async startProfile(id) {
-    if (this.clients.has(id)) return this.getProfileState(id);
+    if (this.clients.has(id)) {
+      const current = this.getProfileState(id);
+      if (!['error', 'disconnected', 'auth_failure'].includes(current.status)) return current;
+      const staleClient = this.clients.get(id);
+      this.clients.delete(id);
+      try { await staleClient.destroy(); } catch {}
+    }
     const data = this.profiles();
     const profile = data.profiles.find((p) => p.id === id);
     if (!profile) throw new Error('Profile not found');
 
-    this.state.set(id, { status: 'starting', qrDataUrl: null, pairingCode: null, info: null, error: null });
+    this.state.set(id, { status: 'starting', qrDataUrl: null, pairingCode: null, info: null, error: null, qrUpdatedAt: null });
     const client = new Client({
-      authStrategy: new LocalAuth({ clientId: id, dataPath: './data/wwebjs_auth' }),
+      authStrategy: new LocalAuth({ clientId: id, dataPath: process.env.WA_AUTH_PATH || path.join(DATA_DIR, 'wwebjs_auth') }),
       puppeteer: {
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote']
       }
     });
 
     client.on('qr', async (qr) => {
-      const qrDataUrl = await QRCode.toDataURL(qr);
-      this.state.set(id, { ...this.getProfileState(id), status: 'qr', qrDataUrl, error: null });
-      appendLog({ type: 'qr', profileId: id });
+      try {
+        const qrDataUrl = await QRCode.toDataURL(qr, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
+        this.state.set(id, { ...this.getProfileState(id), status: 'qr', qrDataUrl, error: null, qrUpdatedAt: new Date().toISOString() });
+        appendLog({ type: 'qr', profileId: id });
+      } catch (error) {
+        this.state.set(id, { ...this.getProfileState(id), status: 'error', error: `QR image nahi bana: ${error.message}` });
+        appendLog({ type: 'error', profileId: id, message: error.message });
+      }
     });
 
     client.on('ready', () => {
@@ -99,9 +113,11 @@ class WhatsAppManager {
     });
 
     this.clients.set(id, client);
-    client.initialize().catch((error) => {
+    client.initialize().catch(async (error) => {
       this.state.set(id, { ...this.getProfileState(id), status: 'error', error: error.message });
       appendLog({ type: 'error', profileId: id, message: error.message });
+      if (this.clients.get(id) === client) this.clients.delete(id);
+      try { await client.destroy(); } catch {}
     });
     return this.getProfileState(id);
   }
@@ -109,18 +125,24 @@ class WhatsAppManager {
   async requestPairingCode(id, phone) {
     await this.startProfile(id);
     const client = this.clients.get(id);
-    const digits = String(phone || '').replace(/\D/g, '');
-    if (!digits) throw new Error('Phone number required');
+    if (!client) throw new Error(this.getProfileState(id).error || 'WhatsApp client start nahi hua');
+    const normalized = normalizePhone(phone);
+    if (!normalized) throw new Error('Phone number sahi format me likho, country code ke saath');
+    const digits = normalized.replace(/\D/g, '');
     if (typeof client.requestPairingCode !== 'function') {
       const error = 'Pairing code is not available in this whatsapp-web.js version. Use QR connect, or update whatsapp-web.js.';
       this.state.set(id, { ...this.getProfileState(id), error });
       throw new Error(error);
     }
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       const current = this.getProfileState(id);
       if (current.status === 'ready') return null;
+      if (current.status === 'error') throw new Error(current.error || 'WhatsApp client start nahi hua');
       if (current.qrDataUrl || current.status === 'qr') break;
       await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (!this.getProfileState(id).qrDataUrl && this.getProfileState(id).status !== 'qr') {
+      throw new Error('QR ready nahi hua, thodi der baad dobara try karo');
     }
     const code = await client.requestPairingCode(digits);
     this.state.set(id, { ...this.getProfileState(id), status: 'pairing_code', pairingCode: code, error: null });

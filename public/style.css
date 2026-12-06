@@ -179,3 +179,25 @@ details{margin-top:12px}summary{cursor:pointer;color:#0b5ed7;font-weight:800}
   .card{margin:10px 0;padding:16px}
   main{padding-bottom:84px}
 }
+
+/* Mobile/PWA interaction fixes: reliable tap targets, no overlay blocking, stable QR. */
+html{-webkit-text-size-adjust:100%}
+body{touch-action:manipulation}
+button,input,textarea,select{min-height:48px}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,textarea,select{font-size:16px}
+.row>*{min-width:0}
+.drawer{visibility:hidden;pointer-events:none}
+.drawer.open{visibility:visible;pointer-events:auto}
+.qr-wrap{display:grid;place-items:center;margin:12px auto 4px}
+img.qr{width:min(320px,82vw);height:auto;aspect-ratio:1;background:#fff;padding:12px;border-radius:12px;box-shadow:0 2px 10px rgba(16,35,63,.08)}
+.qr-status{margin-top:10px;color:#40506b;font-size:13px;line-height:1.45}
+@media (max-width:899px){
+  main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .bottom-nav{left:0;right:0;bottom:0;z-index:30;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .add-account-form{display:grid;grid-template-columns:1fr;gap:10px}
+  .add-account-form input,.add-account-form button{width:100%}
+  .account-row .row{display:grid;grid-template-columns:1fr 1fr}
+  .account-row .row button{width:100%}
+  .qr-box{padding:14px 10px}
+}
