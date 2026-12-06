@@ -342,7 +342,7 @@ async function loadGroupsList() {
   try {
     const groups = await api(`/api/groups?profileId=${activeId()}`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
-    box.innerHTML = groups.filter((g) => (g.name || '').toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name || g.id}</label>`).join('') || 'Groups nahi mile';
+    box.innerHTML = groups.filter((g) => (g.name || '').toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name || g.id}${g.type === 'community_announcement' ? ' — Community announcement' : g.type === 'community_group' ? ' — Community group' : ''}</label>`).join('') || 'Groups nahi mile';
     renderLists();
   } catch (error) {
     box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
@@ -354,7 +354,7 @@ async function loadTargetsList() {
   try {
     const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
-    box.innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
+    box.innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type === 'community_announcement' ? 'Community announcement' : t.type === 'community_group' ? 'Community group' : t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
     renderLists();
   } catch (error) {
     box.innerHTML = `Groups/channels load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;

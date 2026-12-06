@@ -47,24 +47,34 @@ function summarizeGroup(chat, myWid) {
   };
 }
 
+function serializedId(value) {
+  return value?._serialized || value || null;
+}
+
 function summarizeTarget(chat, myWid) {
   const id = chat?.id?._serialized || chat?.id || null;
-  const participants = Array.isArray(chat?.participants) ? chat.participants : (Array.isArray(chat?.groupMetadata?.participants) ? chat.groupMetadata.participants : []);
+  const metadata = chat?.groupMetadata || {};
+  const participants = Array.isArray(chat?.participants) ? chat.participants : (Array.isArray(metadata.participants) ? metadata.participants : []);
   const me = participants.find((p) => participantId(p) === myWid);
   const isGroup = Boolean(chat?.isGroup || chat?.id?.server === 'g.us' || String(id || '').endsWith('@g.us'));
-  const isChannel = Boolean(chat?.isChannel || String(id || '').endsWith('@newsletter') || chat?.id?.server === 'newsletter');
-  const isCommunityAnnouncement = Boolean(chat?.isCommunityAnnouncement || chat?.groupMetadata?.isCommunityAnnouncement || chat?.isParentGroup);
-  const isCommunitySubgroup = Boolean(chat?.parentGroupId || chat?.groupMetadata?.parentGroupId || chat?.isSubGroup);
+  const isChannel = Boolean(chat?.isChannel || chat?.channelMetadata || String(id || '').endsWith('@newsletter') || chat?.id?.server === 'newsletter');
+  const parentGroupId = serializedId(chat?.parentGroupId) || serializedId(metadata.parentGroupId) || serializedId(metadata.linkedParentGroupId) || serializedId(metadata.parentGroup) || null;
+  const isCommunityAnnouncement = Boolean(chat?.isCommunityAnnouncement || metadata.isCommunityAnnouncement || metadata.isCommunityAnnouncementGroup || chat?.isParentGroup || metadata.isParentGroup);
+  const isCommunitySubgroup = Boolean(parentGroupId || chat?.isSubGroup || metadata.isSubGroup);
   const type = isChannel ? 'channel' : isCommunityAnnouncement ? 'community_announcement' : isCommunitySubgroup ? 'community_group' : isGroup ? 'group' : 'chat';
-  const isAdmin = Boolean(me?.isAdmin || me?.isSuperAdmin || chat?.isAdmin || chat?.role === 'admin' || chat?.role === 'owner');
-  const isOwner = Boolean(me?.isSuperAdmin || chat?.isOwner || chat?.role === 'owner');
+  const isAdmin = Boolean(me?.isAdmin || me?.isSuperAdmin || chat?.isAdmin || chat?.role === 'admin' || chat?.role === 'owner' || chat?.channelMetadata?.membershipType === 'admin' || chat?.channelMetadata?.membershipType === 'owner');
+  const isOwner = Boolean(me?.isSuperAdmin || chat?.isOwner || chat?.role === 'owner' || chat?.channelMetadata?.membershipType === 'owner');
   const adminUnknown = Boolean(isGroup && !participants.length && !isAdmin && !isOwner);
   const canSend = isChannel ? !chat?.isReadOnly : Boolean(isGroup && !chat?.isReadOnly);
   return {
     id,
-    name: chat?.name || chat?.formattedTitle || chat?.groupMetadata?.subject || id,
+    name: chat?.name || chat?.formattedTitle || metadata.subject || chat?.channelMetadata?.title || id,
     type,
-    participants: participants.length || chat?.subscriberCount || null,
+    parentGroupId,
+    communityId: parentGroupId || (isCommunityAnnouncement ? id : null),
+    isCommunityAnnouncement,
+    isCommunityGroup: isCommunitySubgroup,
+    participants: participants.length || chat?.subscriberCount || chat?.channelMetadata?.subscribersCount || null,
     isAdmin,
     isOwner,
     adminUnknown,
@@ -78,7 +88,13 @@ async function listTargets(manager, profileId, { ownOnly = false } = {}) {
   const client = await manager.ensureReady(profileId);
   const myWid = client.info?.wid?._serialized || manager.getProfileState(profileId).info?.wid || null;
   const chats = await manager.getChatsWithRetry(profileId);
-  return chats
+  const channels = typeof client.getChannels === 'function' ? await client.getChannels().catch(() => []) : [];
+  const byId = new Map();
+  for (const chat of [...chats, ...channels]) {
+    const id = chat?.id?._serialized || chat?.id;
+    if (id && !byId.has(id)) byId.set(id, chat);
+  }
+  return [...byId.values()]
     .map((chat) => summarizeTarget(chat, myWid))
     .filter((target) => target.id && ['group', 'community_announcement', 'community_group', 'channel'].includes(target.type))
     .filter((target) => !ownOnly || target.own || target.adminUnknown)

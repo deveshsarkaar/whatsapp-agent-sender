@@ -47,8 +47,17 @@ class WhatsAppManager {
 
   createProfile(name, phone) {
     const data = this.profiles();
-    const id = `profile-${Date.now()}`;
-    const profile = { id, name: name || id, phone: phone || '', createdAt: new Date().toISOString() };
+    const normalizedPhone = normalizePhone(phone) || String(phone || '').trim();
+    if (normalizedPhone) {
+      const existing = data.profiles.find((p) => (normalizePhone(p.phone) || p.phone) === normalizedPhone);
+      if (existing) {
+        data.activeProfileId = existing.id;
+        this.saveProfiles(data);
+        return existing;
+      }
+    }
+    const id = `profile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const profile = { id, name: name || id, phone: normalizedPhone || '', createdAt: new Date().toISOString() };
     data.profiles.push(profile);
     if (!data.activeProfileId) data.activeProfileId = id;
     this.saveProfiles(data);
@@ -350,13 +359,24 @@ class WhatsAppManager {
     const chats = await this.getChatsWithRetry(id);
     return chats
       .filter(isGroupChat)
-      .map((chat) => ({
-        id: chatId(chat),
-        name: chatName(chat),
-        participants: chat.participants?.length || chat.groupMetadata?.participants?.length || null
-      }))
+      .map((chat) => {
+        const metadata = chat.groupMetadata || {};
+        const parentGroupId = chat.parentGroupId?._serialized || chat.parentGroupId || metadata.parentGroupId?._serialized || metadata.parentGroupId || metadata.linkedParentGroupId?._serialized || metadata.linkedParentGroupId || null;
+        const isCommunityAnnouncement = Boolean(chat.isCommunityAnnouncement || metadata.isCommunityAnnouncement || metadata.isCommunityAnnouncementGroup || chat.isParentGroup || metadata.isParentGroup);
+        const isCommunityGroup = Boolean(parentGroupId || chat.isSubGroup || metadata.isSubGroup);
+        return {
+          id: chatId(chat),
+          name: chatName(chat),
+          participants: chat.participants?.length || metadata.participants?.length || null,
+          type: isCommunityAnnouncement ? 'community_announcement' : isCommunityGroup ? 'community_group' : 'group',
+          parentGroupId,
+          communityId: parentGroupId || (isCommunityAnnouncement ? chatId(chat) : null),
+          isCommunityAnnouncement,
+          isCommunityGroup
+        };
+      })
       .filter((group) => group.id)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => `${a.type}-${a.name}`.localeCompare(`${b.type}-${b.name}`));
   }
 
   publicState() {
