@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.3",
+    "whatsapp-web.js": "^1.26.0",
+    "xlsx": "^0.18.5"
+  },
+  "description": "Local multi-profile WhatsApp Web sender with groups, numbers, Excel upload, scheduler and command box.",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "server.js",
+  "name": "whatsapp-agent-sender",
+  "scripts": {
+    "check": "node --check server.js && node --check src/phone.js && node --check src/commandParser.js && node --check src/store.js && node --check src/whatsappManager.js && node --check src/sender.js && node --check src/groupTools.js",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "type": "commonjs",
+  "version": "1.0.0"
+}

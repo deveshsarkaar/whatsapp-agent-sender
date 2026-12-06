@@ -1,0 +1,255 @@
+let state = { profiles: [], activeProfileId: null, schedules: [], addJobs: [], templates: [], savedLists: [], settings: {}, autoReplies: [], logs: [] };
+let uploadedNumbers = [];
+let campaignFilter = 'all';
+let logFilter = 'all';
+let logTab = 'message';
+let settingsLoaded = false;
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function activeId() { return state.activeProfileId; }
+function selectedGroups() { return [...document.querySelectorAll('.group-check:checked, .target-check:checked')].map((el) => el.value); }
+function payload() {
+  return {
+    profileId: activeId(),
+    message: document.getElementById('message').value,
+    groupIds: selectedGroups(),
+    numbersText: document.getElementById('numbersText').value,
+    numbers: uploadedNumbers,
+    delayMs: Number(document.getElementById('delaySeconds')?.value || 5) * 1000,
+    randomDelayMs: Number(document.getElementById('randomDelaySeconds')?.value || 0) * 1000,
+    maxRecipients: Number(document.getElementById('maxRecipients').value),
+    dryRun: document.getElementById('dryRun').checked
+  };
+}
+function showPage(page) {
+  document.querySelectorAll('.page').forEach((el) => el.classList.toggle('active', el.id === `page-${page}`));
+  document.querySelectorAll('.bottom-nav button').forEach((el) => el.classList.toggle('active', el.dataset.nav === page));
+  const titles = { dashboard: ['WhatsApp Agent Sender', 'Multi-Account WhatsApp Marketing Platform'], accounts: ['WhatsApp Accounts', 'Add, manage and switch between multiple WhatsApp numbers'], sender: ['WhatsApp Agent Sender', 'Send bulk & automated WhatsApp messages using your own number'], campaigns: ['Campaigns', 'Create, manage and track your WhatsApp campaigns'], contacts: ['Contacts', 'Manage your groups, contacts and audience lists'], logs: ['Logs', 'View message history, delivery status and reports'], settings: ['Settings', 'Configure your WhatsApp sender and preferences'] };
+  document.getElementById('pageTitle').textContent = titles[page][0];
+  document.getElementById('pageSub').textContent = titles[page][1];
+  document.getElementById('drawer').classList.remove('open');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function showPanel(panelId) {
+  document.querySelectorAll('.panel').forEach((el) => el.classList.toggle('active', el.id === panelId));
+}
+function campaignStatus(s) {
+  if (s.startAt && new Date(s.startAt) > new Date()) return 'scheduled';
+  return s.enabled === false ? 'completed' : 'running';
+}
+function renderCampaigns() {
+  const profileName = (id) => state.profiles.find((p) => p.id === id)?.name || 'Account';
+  const schedules = (state.schedules || []).map((s) => ({ kind: 'schedule', id: s.id, name: s.id, account: profileName(s.payload?.profileId), recipients: (s.payload?.groupIds?.length || 0) + (s.payload?.numbers?.length || 0), status: campaignStatus(s), text: s.payload?.message || '', meta: `Har ${s.intervalMinutes} minute`, progress: s.enabled === false ? 100 : 49 }));
+  const jobs = (state.addJobs || []).map((j) => ({ kind: 'addjob', id: j.id, name: j.id, account: profileName(j.profileId), recipients: j.total || 0, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', text: `Group add: bache ${j.remaining?.length || 0}/${j.total || 0}`, meta: `Har ${j.intervalMinutes} minute batch ${j.batchSize}`, progress: j.total ? Math.round(((j.total - (j.remaining?.length || 0)) / j.total) * 100) : 0 }));
+  const all = [...schedules, ...jobs].filter((c) => campaignFilter === 'all' || c.status === campaignFilter);
+  document.getElementById('campaigns').innerHTML = `<div class="campaign-row head"><span>Campaign Name</span><span>Account</span><span>Recipients</span><span>Status</span><span>Progress</span><span>Actions</span></div>` + (all.map((c) => `<div class="campaign-row"><span><b>${c.name}</b><br><small>${String(c.text).slice(0, 60)}</small></span><span>${c.account}</span><span>${c.recipients}</span><span><span class="badge ${c.status}">${c.status}</span></span><span><span class="progress"><i style="width:${c.progress}%"></i></span>${c.progress}%</span><span>${c.status === 'running' ? `<button onclick="${c.kind === 'schedule' ? `stopSchedule('${c.id}')` : `stopAddJob('${c.id}')`}">Stop</button>` : `<button onclick="${c.kind === 'schedule' ? `startSchedule('${c.id}')` : `startAddJob('${c.id}')`}">Start</button>`} <button class="danger" onclick="${c.kind === 'schedule' ? `deleteSchedule('${c.id}')` : `deleteAddJob('${c.id}')`}">Delete</button></span></div>`).join('') || '<div class="campaign">Campaign nahi hai. Create New Campaign dabao.</div>');
+  document.getElementById('schedules').innerHTML = (state.schedules || []).map((s) => `<div>${s.id} — har ${s.intervalMinutes} minute — ${s.enabled === false ? 'OFF' : 'ON'} ${s.enabled === false ? `<button onclick="startSchedule('${s.id}')">Start</button>` : `<button onclick="stopSchedule('${s.id}')">Stop</button>`} <button class="danger" onclick="deleteSchedule('${s.id}')">Delete</button></div>`).join('');
+  document.getElementById('addJobs').innerHTML = (state.addJobs || []).map((j) => `<div>${j.id} — bache ${j.remaining?.length || 0}/${j.total || 0} — ${j.enabled ? 'ON' : 'OFF'} ${j.enabled ? `<button onclick="stopAddJob('${j.id}')">Stop</button>` : `<button onclick="startAddJob('${j.id}')">Start</button>`} <button class="danger" onclick="deleteAddJob('${j.id}')">Delete</button></div>`).join('');
+}
+function flatLogs() {
+  const out = [];
+  for (const log of state.logs || []) {
+    if (Array.isArray(log.results)) log.results.forEach((r) => out.push({ at: log.at, type: log.type, profileId: log.profileId, status: r.status, label: r.label, reason: r.reason }));
+    else out.push(log);
+  }
+  return out;
+}
+function renderLogs() {
+  const logs = flatLogs();
+  const sent = logs.filter((l) => l.status === 'sent' || l.status === 'added_or_requested').length;
+  const failed = logs.filter((l) => l.status === 'failed').length;
+  document.getElementById('logTotal').textContent = logs.length;
+  document.getElementById('logSent').textContent = sent;
+  document.getElementById('logFailed').textContent = failed;
+  let filtered = logs.filter((l) => logFilter === 'all' || (logFilter === 'sent' && (l.status === 'sent' || l.status === 'added_or_requested')) || (logFilter === 'failed' && l.status === 'failed') || (logFilter === 'pending' && !['sent', 'failed', 'added_or_requested'].includes(l.status)));
+  if (logTab === 'campaign') filtered = filtered.filter((l) => String(l.type || '').includes('schedule') || String(l.type || '').includes('send'));
+  if (logTab === 'account') {
+    document.getElementById('logList').innerHTML = (state.profiles || []).map((p) => { const stats = profileStats(p.id); return `<div class="log-card"><b>${p.name}</b><br><small>Sent today ${stats.today} · Total ${stats.total}</small></div>`; }).join('') || '<div class="log-card">Account nahi hai</div>';
+    return;
+  }
+  document.getElementById('logList').innerHTML = filtered.slice().reverse().map((l) => `<div class="log-card"><span class="badge ${l.status === 'failed' ? 'failed' : 'running'}">${l.status || l.type || 'pending'}</span><b>${l.label || l.type || 'Log'}</b><br><small>${l.at || ''} ${l.reason || ''}</small></div>`).join('') || '<div class="log-card">Log nahi hai</div>';
+}
+function renderLists() {
+  document.getElementById('savedLists').innerHTML = (state.savedLists || []).map((l) => `<div class="list-card"><b>${l.name}</b><br><small>${l.groupIds?.length || 0} groups, ${l.numbers?.length || 0} numbers</small><div class="row"><button onclick="useSavedList('${l.id}')">Use karo</button><button class="danger" onclick="deleteSavedList('${l.id}')">Delete</button></div></div>`).join('') || 'Saved list nahi hai';
+  const nums = [...new Set([...uploadedNumbers, ...document.getElementById('numbersText').value.split(/\D+/).filter(Boolean), ...(state.savedLists || []).flatMap((l) => l.numbers || [])])];
+  document.getElementById('allContacts').innerHTML = nums.map((n) => `<div class="list-card">${n}</div>`).join('') || 'Contacts nahi hain';
+  const tq = (document.getElementById('templateSearch')?.value || '').toLowerCase();
+  document.getElementById('templates').innerHTML = (state.templates || []).filter((t) => `${t.name} ${t.message}`.toLowerCase().includes(tq)).map((t) => `<div class="list-card"><b>${t.name}</b><p>${String(t.message).slice(0, 120)}</p><div class="row"><button onclick="useTemplate('${t.id}')">Use karo</button><button class="danger" onclick="deleteTemplate('${t.id}')">Delete</button></div></div>`).join('') || 'Template nahi hai';
+  document.getElementById('autoReplies').innerHTML = (state.autoReplies || []).map((r) => `<div class="list-card"><b>${r.keyword}</b> → ${r.reply}<br><small>${r.enabled === false ? 'OFF' : 'ON'}</small><div class="row"><button onclick="toggleAutoReply('${r.id}')">${r.enabled === false ? 'ON karo' : 'OFF karo'}</button><button class="danger" onclick="deleteAutoReply('${r.id}')">Delete</button></div></div>`).join('') || 'Auto reply rule nahi hai';
+  document.getElementById('recipientSummary').textContent = `${selectedGroups().length} groups/channels selected, ${uploadedNumbers.length} uploaded numbers`;
+}
+async function refresh() {
+  state = await api('/api/state');
+  renderProfiles();
+  const active = state.profiles.find((p) => p.id === state.activeProfileId);
+  document.getElementById('connectionPill').textContent = active?.status === 'ready' ? '● Connected' : '● Not Connected';
+  document.getElementById('status').textContent = JSON.stringify(state, null, 2);
+  if (!settingsLoaded && state.settings) {
+    if (state.settings.webhookUrl) document.getElementById('webhookUrl').value = state.settings.webhookUrl;
+    if (state.settings.speed) document.getElementById('settingSpeed').value = state.settings.speed;
+    if (state.settings.retry) document.getElementById('settingRetry').value = state.settings.retry;
+    if (state.settings.after) document.getElementById('settingAfter').value = state.settings.after;
+    if (state.settings.order) document.getElementById('settingOrder').value = state.settings.order;
+    if (state.settings.language) document.getElementById('settingLanguage').value = state.settings.language;
+    if (state.settings.theme) document.getElementById('settingTheme').value = state.settings.theme;
+    settingsLoaded = true;
+  }
+  renderCampaigns(); renderLogs(); renderLists(); renderDashboard();
+}
+function profileStats(profileId) {
+  const logs = flatLogs().filter((l) => l.profileId === profileId && (l.status === 'sent' || l.status === 'added_or_requested'));
+  const today = new Date().toISOString().slice(0, 10);
+  return { today: logs.filter((l) => String(l.at || '').startsWith(today)).length, total: logs.length };
+}
+function renderDashboard() {
+  const profiles = state.profiles || [];
+  document.getElementById('accountCount').textContent = profiles.filter((p) => p.status === 'ready').length;
+  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><b>${p.name}</b><span class="kebab">⋮</span></span><span class="acct-status ${p.status === 'ready' ? 'on' : ''}">● ${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><small class="acct-phone">${p.info?.wid || p.phone || 'Number connect nahi'}</small><span class="acct-stats"><small>➤ ${stats.total}<br>Sent</small><small>✓ ${deliveredPct}%<br>Delivered</small></span></button>`; }).join('') + `<button class="account-card add-acct" onclick="showPage('accounts')"><b>+ Add Account</b><small>Naya WhatsApp jodo</small></button>`;
+  const active = profiles.find((p) => p.id === state.activeProfileId);
+  document.getElementById('activeAccountCard').innerHTML = active ? `<div class="account-row ${active.status === 'ready' ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${active.status === 'ready' ? 'running' : ''}">${active.status === 'ready' ? 'Connected' : 'Disconnected'}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
+  const range = document.getElementById('overviewRange')?.value || 'today';
+  const since = range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : new Date().setHours(0, 0, 0, 0);
+  const logs = flatLogs().filter((l) => new Date(l.at || 0).getTime() >= since);
+  const sent = logs.filter((l) => l.status === 'sent' || l.status === 'added_or_requested').length;
+  document.getElementById('statSent').textContent = sent;
+  document.getElementById('statDelivered').textContent = sent;
+  document.getElementById('statPending').textContent = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
+  document.getElementById('statFailed').textContent = logs.filter((l) => l.status === 'failed').length;
+  const campaigns = [...(state.schedules || []).map((s) => ({ name: s.id, status: campaignStatus(s), meta: `Har ${s.intervalMinutes} minute` })), ...(state.addJobs || []).map((j) => ({ name: j.id, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', meta: `Bache ${j.remaining?.length || 0}` }))];
+  document.getElementById('recentCampaigns').innerHTML = campaigns.slice(0, 3).map((c) => `<div class="campaign recent-campaign"><span class="thumb">${String(c.name).slice(0, 2).toUpperCase()}</span><div><span class="badge ${c.status}">${c.status}</span><b>${c.name}</b><br><small>${c.meta}</small><div class="progress"><i style="width:${c.status === 'completed' ? 100 : c.status === 'running' ? 60 : 20}%"></i></div></div></div>`).join('') || '<div class="campaign">Campaign nahi hai</div>';
+  const failed = logs.filter((l) => l.status === 'failed').length;
+  const pending = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
+  const total = sent + failed + pending;
+  const pct = (n) => total ? ((n / total) * 100).toFixed(1) : '0.0';
+  if (document.getElementById('deskSent')) {
+    document.getElementById('deskSent').textContent = sent;
+    document.getElementById('deskDelivered').textContent = sent;
+    document.getElementById('deskPending').textContent = pending;
+    document.getElementById('deskFailed').textContent = failed;
+    document.getElementById('sidebarUsage').textContent = sent;
+    document.getElementById('performanceTotal').textContent = total;
+    document.getElementById('deskSentPct').textContent = `${pct(sent)}%`;
+    document.getElementById('deskDeliveredPct').textContent = `${pct(sent)}%`;
+    document.getElementById('deskPendingPct').textContent = `${pct(pending)}%`;
+    document.getElementById('deskFailedPct').textContent = `${pct(failed)}%`;
+    document.getElementById('performanceDonut').style.background = total ? `conic-gradient(#22c55e 0 ${pct(sent)}%, #f59e0b ${pct(sent)}% ${Number(pct(sent)) + Number(pct(pending))}%, #ef4444 ${Number(pct(sent)) + Number(pct(pending))}% 100%)` : '#e5edf9';
+    document.getElementById('performanceLegend').innerHTML = `<p>Delivered ${sent} (${pct(sent)}%)</p><p>Pending ${pending} (${pct(pending)}%)</p><p>Failed ${failed} (${pct(failed)}%)</p>`;
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const bars = [];
+    for (let i = 6; i >= 0; i -= 1) { const d = new Date(); d.setDate(d.getDate() - i); const key = d.toISOString().slice(0, 10); const count = flatLogs().filter((l) => String(l.at || '').startsWith(key)).length; bars.push({ label: days[d.getDay()], count }); }
+    const max = Math.max(1, ...bars.map((b) => b.count));
+    const points = bars.map((b, i) => `${(i / 6) * 100},${100 - Math.max(4, (b.count / max) * 92)}`).join(' ');
+    document.getElementById('activityChart').innerHTML = `<div class="activity-wrap"><div class="activity-y"><span>${max}</span><span>${Math.round(max / 2)}</span><span>0</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="0,100 ${points} 100,100" fill="#dbeafe"/><polyline points="${points}" fill="none" stroke="#0b5ed7" stroke-width="2.5"/></svg></div><div class="activity-labels">${bars.map((b) => `<span>${b.label}</span>`).join('')}</div>`;
+    document.getElementById('sidebarUsageBar').style.width = `${pct(sent)}%`;
+  }
+}
+function renderProfiles() {
+  document.getElementById('profiles').innerHTML = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${p.status === 'ready' ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${p.status === 'ready' ? 'running' : ''}">${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<img class="qr" src="${p.qrDataUrl}">` : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button onclick="startProfileById('${p.id}')">QR Connect</button><button onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  const active = state.profiles.find((p) => p.id === state.activeProfileId);
+  document.getElementById('connectBox').innerHTML = active?.qrDataUrl ? `<img class="qr" src="${active.qrDataUrl}">` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : '<button onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
+  if (document.getElementById('acctTotal')) {
+    document.getElementById('acctTotal').textContent = state.profiles.length;
+    document.getElementById('acctConnected').textContent = state.profiles.filter((p) => p.status === 'ready').length;
+    document.getElementById('acctDisconnected').textContent = state.profiles.filter((p) => p.status !== 'ready').length;
+  }
+  if (document.getElementById('autoBotToggle')) document.getElementById('autoBotToggle').textContent = `Bot Active: ${state.settings?.autoReplyEnabled === false ? 'OFF' : 'ON'}`;
+}
+async function setActive(id) { await api('/api/active-profile', { method: 'POST', body: JSON.stringify({ id }) }); refresh(); }
+async function startProfileById(id) { await setActive(id); await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' }); showPage('accounts'); refresh(); }
+async function pairingCodeById(id) { await setActive(id); const p = state.profiles.find((x) => x.id === id); await api(`/api/profiles/${id}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone: p?.phone }) }); showPage('accounts'); refresh(); }
+async function logoutProfileById(id) { await api(`/api/profiles/${id}/logout`, { method: 'POST', body: '{}' }); refresh(); }
+async function removeProfileById(id) { await fetch(`/api/profiles/${id}`, { method: 'DELETE' }); refresh(); }
+async function stopSchedule(id) { await api(`/api/schedules/${id}/stop`, { method: 'POST', body: '{}' }); refresh(); }
+async function startSchedule(id) { await api(`/api/schedules/${id}/start`, { method: 'POST', body: '{}' }); refresh(); }
+async function deleteSchedule(id) { await fetch(`/api/schedules/${id}`, { method: 'DELETE' }); refresh(); }
+async function stopAddJob(id) { await api(`/api/group-add-jobs/${id}/stop`, { method: 'POST', body: '{}' }); refresh(); }
+async function startAddJob(id) { await api(`/api/group-add-jobs/${id}/start`, { method: 'POST', body: '{}' }); refresh(); }
+async function deleteAddJob(id) { await fetch(`/api/group-add-jobs/${id}`, { method: 'DELETE' }); refresh(); }
+async function useSavedList(id) { const list = state.savedLists.find((l) => l.id === id); if (!list) return; uploadedNumbers = list.numbers || []; document.getElementById('numbersText').value = uploadedNumbers.join('\n'); document.querySelectorAll('.group-check,.target-check').forEach((el) => { el.checked = (list.groupIds || []).includes(el.value); }); showPage('sender'); renderLists(); }
+async function deleteSavedList(id) { await fetch(`/api/saved-lists/${id}`, { method: 'DELETE' }); refresh(); }
+async function useTemplate(id) { const t = state.templates.find((x) => x.id === id); if (t) { document.getElementById('message').value = t.message; showPage('sender'); } }
+async function deleteTemplate(id) { await fetch(`/api/templates/${id}`, { method: 'DELETE' }); refresh(); }
+async function toggleAutoReply(id) { await api(`/api/auto-replies/${id}/toggle`, { method: 'POST', body: '{}' }); refresh(); }
+async function deleteAutoReply(id) { await fetch(`/api/auto-replies/${id}`, { method: 'DELETE' }); refresh(); }
+
+document.querySelectorAll('[data-nav]').forEach((btn) => btn.onclick = () => { showPage(btn.dataset.nav); if (btn.dataset.panel) showPanel(btn.dataset.panel); });
+document.getElementById('menuBtn').onclick = () => document.getElementById('drawer').classList.add('open');
+document.getElementById('drawerClose').onclick = () => document.getElementById('drawer').classList.remove('open');
+document.getElementById('helpBtn').onclick = () => { document.getElementById('drawerResult').textContent = 'Help: pehle WhatsApp connect karo, phir Contacts se group/number chuno, Sender se message bhejo ya schedule lagao.'; };
+document.getElementById('docsBtn').onclick = () => { document.getElementById('drawerResult').textContent = 'Documentation: README me setup, connect, send, schedule, group link aur slow add ke steps hain.'; };
+document.getElementById('checkUpdatesBtn').onclick = async () => { const v = await api('/api/version'); document.getElementById('drawerResult').textContent = `Version ${v.version}. Update available: ${v.updateAvailable ? 'haan' : 'nahi'}`; };
+document.getElementById('drawerLogout').onclick = async () => { if (activeId()) await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
+document.getElementById('manageAccounts').onclick = () => showPage('accounts');
+document.getElementById('addNewAccount').onclick = () => document.getElementById('profileName').focus();
+document.getElementById('openAccounts').onclick = () => showPage('accounts');
+document.getElementById('openAccountsPanel').onclick = () => showPage('accounts');
+document.getElementById('dashSend').onclick = () => showPage('sender');
+document.getElementById('dashCampaign').onclick = () => { showPage('sender'); document.getElementById('message').focus(); };
+document.getElementById('dashAutoReply').onclick = () => { showPage('settings'); showPanel('autoReplyPanel'); };
+document.getElementById('dashSettings').onclick = () => showPage('settings');
+document.getElementById('viewAllCampaigns').onclick = () => showPage('campaigns');
+document.getElementById('overviewRange').onchange = renderDashboard;
+document.getElementById('dashAddAccount').onclick = () => { showPage('accounts'); document.getElementById('profileName').focus(); };
+document.getElementById('dashImport').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
+document.getElementById('quickAddContacts').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); };
+document.getElementById('quickUseTemplate').onclick = () => { showPage('settings'); showPanel('templatesPanel'); };
+document.getElementById('quickSchedule').onclick = () => { showPage('sender'); document.getElementById('scheduleDate').focus(); };
+document.getElementById('quickReports').onclick = () => showPage('logs');
+document.getElementById('dashBell').onclick = () => showPage('logs');
+document.getElementById('sidebarReports').onclick = () => showPage('logs');
+
+document.getElementById('addProfile').onclick = async () => { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value, phone: profilePhone.value }) }); refresh(); };
+document.getElementById('startProfile').onclick = async () => { if (!activeId()) { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value || 'Main WhatsApp', phone: profilePhone.value }) }); await refresh(); } await api(`/api/profiles/${activeId()}/start`, { method: 'POST', body: '{}' }); refresh(); };
+document.getElementById('pairingCode').onclick = async () => { if (!activeId()) { await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: profileName.value || 'Main WhatsApp', phone: profilePhone.value }) }); await refresh(); } const active = state.profiles.find((p) => p.id === activeId()); await api(`/api/profiles/${activeId()}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone: profilePhone.value || active?.phone }) }); refresh(); };
+document.getElementById('logoutProfile').onclick = async () => { await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
+document.getElementById('removeProfile').onclick = async () => { await fetch(`/api/profiles/${activeId()}`, { method: 'DELETE' }); refresh(); };
+
+document.getElementById('choiceGroup').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="groups"]').click(); document.getElementById('loadTargets').click(); };
+document.getElementById('choiceContacts').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); };
+document.getElementById('choiceUpload').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
+document.querySelectorAll('[data-contact-tab]').forEach((btn) => btn.onclick = () => { document.querySelectorAll('[data-contact-tab]').forEach((b) => b.classList.toggle('active', b === btn)); document.querySelectorAll('.contact-tab').forEach((el) => el.classList.toggle('active', el.id === `contact-${btn.dataset.contactTab}`)); });
+document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); };
+document.getElementById('loadGroups').onclick = async () => { const groups = await api(`/api/groups?profileId=${activeId()}`); const q = document.getElementById('groupSearch').value.toLowerCase(); document.getElementById('groups').innerHTML = groups.filter((g) => g.name.toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name}</label>`).join('') || 'Groups nahi mile'; };
+document.getElementById('loadTargets').onclick = async () => { const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`); const q = document.getElementById('groupSearch').value.toLowerCase(); document.getElementById('targets').innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile'; };
+document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Pehle file chuno'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers mile`; renderLists(); };
+document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
+
+document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
+document.getElementById('startSchedule').onclick = async () => { const date = document.getElementById('scheduleDate')?.value; const time = document.getElementById('scheduleTime')?.value; const startAt = date && time ? new Date(`${date}T${time}`).toISOString() : null; await api('/api/schedules', { method: 'POST', body: JSON.stringify({ ...payload(), intervalMinutes: Number(document.getElementById('intervalMinutes').value), startAt }) }); showPage('campaigns'); refresh(); };
+document.getElementById('createCampaign').onclick = () => { showPage('sender'); document.getElementById('message').focus(); };
+document.querySelectorAll('[data-campaign-filter]').forEach((btn) => btn.onclick = () => { campaignFilter = btn.dataset.campaignFilter; document.querySelectorAll('[data-campaign-filter]').forEach((b) => b.classList.toggle('active', b === btn)); renderCampaigns(); });
+document.querySelectorAll('[data-log-filter]').forEach((btn) => btn.onclick = () => { logFilter = btn.dataset.logFilter; document.querySelectorAll('[data-log-filter]').forEach((b) => b.classList.toggle('active', b === btn)); renderLogs(); });
+document.querySelectorAll('[data-log-tab]').forEach((btn) => btn.onclick = () => { logTab = btn.dataset.logTab; document.querySelectorAll('[data-log-tab]').forEach((b) => b.classList.toggle('active', b === btn)); renderLogs(); });
+document.getElementById('tabSingle').onclick = () => document.getElementById('message').focus();
+document.getElementById('tabTemplate').onclick = () => { showPage('settings'); showPanel('templatesPanel'); };
+document.getElementById('tabAi').onclick = () => { showPage('settings'); showPanel('generalPanel'); document.getElementById('commandText').focus(); };
+document.getElementById('senderSaveTemplate').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
+document.getElementById('templateSearch').oninput = renderLists;
+document.getElementById('autoBotToggle').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ autoReplyEnabled: state.settings?.autoReplyEnabled === false }) }); refresh(); };
+document.getElementById('autoWelcomeBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: 'hi', reply: 'Welcome! Kaise madad kar sakte hain?' }) }); refresh(); };
+document.querySelectorAll('[data-panel]').forEach((btn) => btn.onclick = () => showPanel(btn.dataset.panel));
+
+document.getElementById('saveTemplateBtn').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
+document.getElementById('saveSettingsBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ speed: settingSpeed.value, retry: settingRetry.value, after: settingAfter.value, order: settingOrder.value }) }); refresh(); };
+document.getElementById('saveGeneralBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ appName: settingAppName.value, language: settingLanguage.value, theme: settingTheme.value, deliveryReports: settingDeliveryReports.checked, autoCleanLogs: settingAutoClean.checked }) }); refresh(); };
+document.getElementById('saveAutoReplyBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: autoKeyword.value, reply: autoReplyText.value }) }); refresh(); };
+document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook save ho gaya'; refresh(); };
+document.getElementById('testWebhookBtn').onclick = async () => { const data = await api('/api/webhook/test', { method: 'POST', body: JSON.stringify({ url: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = JSON.stringify(data, null, 2); };
+document.getElementById('clearLogsBtn').onclick = async () => { await api('/api/data/clear-logs', { method: 'POST', body: '{}' }); refresh(); };
+document.getElementById('inspectGroupLink').onclick = async () => { const data = await api('/api/group-link/inspect', { method: 'POST', body: JSON.stringify({ profileId: activeId(), link: document.getElementById('groupLink').value }) }); document.getElementById('groupLinkResult').textContent = JSON.stringify(data, null, 2); if (data.id) document.getElementById('addGroupId').value = data.id; };
+document.getElementById('previewSeries').onclick = async () => { const data = await api('/api/contact-series/preview', { method: 'POST', body: JSON.stringify({ from: document.getElementById('seriesFrom').value, to: document.getElementById('seriesTo').value, limit: 20 }) }); document.getElementById('seriesPreview').textContent = `Total ${data.total} numbers. Pehle: ${(data.numbers || []).join(', ')}${data.truncated ? ' ...' : ''}`; };
+document.getElementById('startAddJob').onclick = async () => { await api('/api/group-add-jobs', { method: 'POST', body: JSON.stringify({ profileId: activeId(), groupId: document.getElementById('addGroupId').value, numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value, seriesFrom: document.getElementById('seriesFrom').value, seriesTo: document.getElementById('seriesTo').value, batchSize: Number(document.getElementById('addBatchSize').value), intervalMinutes: Number(document.getElementById('addIntervalMinutes').value), consentConfirmed: document.getElementById('consentConfirmed').checked }) }); showPage('campaigns'); refresh(); };
+document.getElementById('parseCommand').onclick = async () => { const data = await api('/api/command', { method: 'POST', body: JSON.stringify({ text: document.getElementById('commandText').value }) }); document.getElementById('commandResult').textContent = JSON.stringify(data, null, 2); if (data.message) document.getElementById('message').value = data.message; if (data.intervalMinutes) document.getElementById('intervalMinutes').value = data.intervalMinutes; if (data.numbers?.length) document.getElementById('numbersText').value = data.numbers.join('\n'); showPage('sender'); };
+
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; });
+document.getElementById('downloadApp').onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return; } alert('App install ke liye browser menu me “Install app” ya “Add to Home screen” dabao. Website HTTPS/localhost par khuli ho to app phone me install ho jayega.'); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+document.getElementById('refresh').onclick = refresh;
+refresh();
+setInterval(refresh, 5000);

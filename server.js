@@ -1,0 +1,384 @@
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const { WhatsAppManager } = require('./src/whatsappManager');
+const { sendToRecipients } = require('./src/sender');
+const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText } = require('./src/phone');
+const { parseCommand } = require('./src/commandParser');
+const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets } = require('./src/groupTools');
+const { readJson, writeJson, appendLog } = require('./src/store');
+
+const app = express();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const manager = new WhatsAppManager();
+const timers = new Map();
+const addTimers = new Map();
+
+app.use(express.json({ limit: '2mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+function activeProfileId(req) {
+  return req.body?.profileId || req.query?.profileId || manager.profiles().activeProfileId;
+}
+
+async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 4000, randomDelayMs = 0, maxRecipients = 50 }) {
+  if (!profileId) throw new Error('Profile required');
+  if (!message) throw new Error('Message required');
+  const recipients = [
+    ...groupIds.map((id) => ({ type: 'group', id, label: id })),
+    ...numbers.map((number) => ({ type: 'number', id: number, label: number }))
+  ];
+  if (!recipients.length) throw new Error('No recipients selected');
+  const client = manager.getClient(profileId);
+  if (!dryRun && (!client || manager.getProfileState(profileId).status !== 'ready')) {
+    throw new Error('WhatsApp profile is not ready');
+  }
+  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients });
+}
+
+function startSchedule(schedule) {
+  stopSchedule(schedule.id);
+  if (schedule.enabled === false) return;
+  const minutes = Number(schedule.intervalMinutes);
+  if (!minutes || minutes < 1) return;
+  const startDelay = schedule.startAt ? Math.max(0, new Date(schedule.startAt).getTime() - Date.now()) : 0;
+  const begin = () => {
+  const timer = setInterval(async () => {
+    try {
+      const results = await runSend(schedule.payload);
+      appendLog({ type: 'schedule_run', scheduleId: schedule.id, results });
+    } catch (error) {
+      appendLog({ type: 'schedule_error', scheduleId: schedule.id, reason: error.message });
+    }
+  }, minutes * 60 * 1000);
+  timers.set(schedule.id, timer);
+  };
+  if (startDelay > 0) timers.set(schedule.id, setTimeout(begin, startDelay)); else begin();
+}
+
+function stopSchedule(id) {
+  if (timers.has(id)) {
+    clearInterval(timers.get(id));
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+  }
+}
+
+function saveAddJob(job) {
+  const jobs = readJson('add-jobs.json', []);
+  const index = jobs.findIndex((j) => j.id === job.id);
+  if (index >= 0) jobs[index] = job; else jobs.push(job);
+  writeJson('add-jobs.json', jobs);
+}
+
+async function runAddBatch(job) {
+  if (!job.enabled || !job.remaining?.length) return;
+  const batch = job.remaining.slice(0, job.batchSize);
+  try {
+    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs });
+    const processed = new Set(results.map((r) => r.number));
+    job.remaining = job.remaining.filter((number) => !processed.has(number));
+    job.results = [...(job.results || []), ...results].slice(-500);
+    job.group = group;
+    job.lastRunAt = new Date().toISOString();
+    job.updatedAt = job.lastRunAt;
+    if (!job.remaining.length) job.enabled = false;
+    saveAddJob(job);
+    appendLog({ type: 'group_add_batch', jobId: job.id, groupId: job.groupId, results });
+    if (!job.enabled) stopAddJob(job.id);
+  } catch (error) {
+    job.lastError = error.message;
+    job.updatedAt = new Date().toISOString();
+    if (/admin|owner|not ready|auth|disconnect/i.test(error.message)) job.enabled = false;
+    saveAddJob(job);
+    appendLog({ type: 'group_add_error', jobId: job.id, groupId: job.groupId, reason: error.message });
+    if (!job.enabled) stopAddJob(job.id);
+  }
+}
+
+function startAddJob(job) {
+  stopAddJob(job.id);
+  if (!job.enabled) return;
+  const minutes = Math.max(5, Number(job.intervalMinutes) || 30);
+  const timer = setInterval(() => runAddBatch(job), minutes * 60 * 1000);
+  addTimers.set(job.id, timer);
+}
+
+function stopAddJob(id) {
+  if (addTimers.has(id)) {
+    clearInterval(addTimers.get(id));
+    addTimers.delete(id);
+  }
+}
+
+app.get('/api/state', (req, res) => {
+  res.json({
+    ...manager.publicState(),
+    schedules: readJson('schedules.json', []),
+    addJobs: readJson('add-jobs.json', []),
+    templates: readJson('templates.json', []),
+    savedLists: readJson('saved-lists.json', []),
+    settings: readJson('settings.json', {}),
+    autoReplies: readJson('auto-replies.json', []),
+    logs: readJson('logs.json', []).slice(-200)
+  });
+});
+
+app.get('/api/version', (req, res) => {
+  res.json({ name: 'whatsapp-agent-sender', version: require('./package.json').version, updateAvailable: false });
+});
+
+app.post('/api/templates', (req, res) => {
+  const templates = readJson('templates.json', []);
+  const template = { id: `template-${Date.now()}`, name: req.body.name || 'Template', message: req.body.message || '', createdAt: new Date().toISOString() };
+  if (!template.message) return res.status(400).json({ error: 'Template message dalo' });
+  templates.push(template); writeJson('templates.json', templates); res.json(template);
+});
+app.delete('/api/templates/:id', (req, res) => {
+  writeJson('templates.json', readJson('templates.json', []).filter((t) => t.id !== req.params.id)); res.json({ ok: true });
+});
+
+app.post('/api/saved-lists', (req, res) => {
+  const lists = readJson('saved-lists.json', []);
+  const list = { id: `list-${Date.now()}`, name: req.body.name || 'Saved list', groupIds: req.body.groupIds || [], numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])], createdAt: new Date().toISOString() };
+  lists.push(list); writeJson('saved-lists.json', lists); res.json(list);
+});
+app.delete('/api/saved-lists/:id', (req, res) => {
+  writeJson('saved-lists.json', readJson('saved-lists.json', []).filter((l) => l.id !== req.params.id)); res.json({ ok: true });
+});
+
+app.post('/api/settings', (req, res) => {
+  const settings = { ...readJson('settings.json', {}), ...req.body, updatedAt: new Date().toISOString() };
+  writeJson('settings.json', settings); res.json(settings);
+});
+
+app.post('/api/auto-replies', (req, res) => {
+  const rules = readJson('auto-replies.json', []);
+  const rule = { id: `auto-${Date.now()}`, keyword: req.body.keyword || '', reply: req.body.reply || '', enabled: req.body.enabled !== false };
+  if (!rule.keyword || !rule.reply) return res.status(400).json({ error: 'Keyword aur reply dalo' });
+  rules.push(rule); writeJson('auto-replies.json', rules); res.json(rule);
+});
+app.post('/api/auto-replies/:id/toggle', (req, res) => {
+  const rules = readJson('auto-replies.json', []); const rule = rules.find((r) => r.id === req.params.id);
+  if (!rule) return res.status(404).json({ error: 'Rule not found' });
+  rule.enabled = !rule.enabled; writeJson('auto-replies.json', rules); res.json(rule);
+});
+app.delete('/api/auto-replies/:id', (req, res) => {
+  writeJson('auto-replies.json', readJson('auto-replies.json', []).filter((r) => r.id !== req.params.id)); res.json({ ok: true });
+});
+
+app.post('/api/webhook/test', async (req, res) => {
+  try {
+    const url = new URL(req.body.url || readJson('settings.json', {}).webhookUrl || '');
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Webhook URL http/https hona chahiye');
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'test', at: new Date().toISOString(), source: 'whatsapp-agent-sender' }) });
+    res.json({ ok: response.ok, status: response.status });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.get('/api/export/logs.csv', (req, res) => {
+  const logs = readJson('logs.json', []);
+  const rows = [['at', 'type', 'profileId', 'label', 'chatId', 'status', 'reason'], ...logs.map((l) => [l.at || '', l.type || '', l.profileId || '', l.label || '', l.chatId || '', l.status || '', l.reason || ''])];
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  res.setHeader('Content-Type', 'text/csv'); res.setHeader('Content-Disposition', 'attachment; filename="whatsapp-logs.csv"'); res.send(csv);
+});
+app.post('/api/data/clear-logs', (req, res) => { writeJson('logs.json', []); res.json({ ok: true }); });
+app.delete('/api/group-add-jobs/:id', (req, res) => {
+  stopAddJob(req.params.id); writeJson('add-jobs.json', readJson('add-jobs.json', []).filter((j) => j.id !== req.params.id)); res.json({ ok: true });
+});
+
+app.post('/api/profiles', (req, res) => {
+  const profile = manager.createProfile(req.body.name, req.body.phone);
+  res.json(profile);
+});
+
+app.post('/api/active-profile', (req, res) => {
+  try { res.json(manager.setActiveProfile(req.body.id)); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/profiles/:id/start', async (req, res) => {
+  try { res.json(await manager.startProfile(req.params.id)); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/profiles/:id/pairing-code', async (req, res) => {
+  try { res.json({ code: await manager.requestPairingCode(req.params.id, req.body.phone) }); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/profiles/:id/logout', async (req, res) => {
+  await manager.logoutProfile(req.params.id);
+  res.json({ ok: true });
+});
+
+app.delete('/api/profiles/:id', async (req, res) => {
+  res.json(await manager.removeProfile(req.params.id));
+});
+
+app.get('/api/groups', async (req, res) => {
+  try { res.json(await manager.listGroups(activeProfileId(req))); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.get('/api/targets', async (req, res) => {
+  try { res.json(await listTargets(manager, activeProfileId(req), { ownOnly: req.query.ownOnly === '1' })); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/upload-numbers', upload.single('file'), (req, res) => {
+  try {
+    if (!req.file) throw new Error('File required');
+    const name = req.file.originalname.toLowerCase();
+    const numbers = name.endsWith('.csv')
+      ? extractPhonesFromCsvText(req.file.buffer.toString('utf8'))
+      : extractPhonesFromWorkbookBuffer(req.file.buffer);
+    res.json({ count: numbers.length, numbers });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/send', async (req, res) => {
+  try {
+    const numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
+    const results = await runSend({
+      profileId: activeProfileId(req),
+      message: req.body.message,
+      groupIds: req.body.groupIds || [],
+      numbers,
+      dryRun: Boolean(req.body.dryRun),
+      delayMs: req.body.delayMs,
+      randomDelayMs: req.body.randomDelayMs,
+      maxRecipients: req.body.maxRecipients
+    });
+    res.json({ results });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/command', (req, res) => {
+  res.json(parseCommand(req.body.text || ''));
+});
+
+app.post('/api/group-link/inspect', async (req, res) => {
+  try { res.json(await inspectGroupLink(manager, activeProfileId(req), req.body.link)); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/contact-series/preview', (req, res) => {
+  try { res.json(generateNumberSeries(req.body.from, req.body.to, req.body.limit)); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/group-add-jobs', async (req, res) => {
+  try {
+    if (!req.body.consentConfirmed) throw new Error('Consent confirm karo: sirf unhi numbers ko add karo jinhone group join karne ki haan di hai');
+    const groupId = req.body.groupId;
+    if (!groupId) throw new Error('Group select karo');
+    let numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
+    if (req.body.seriesFrom && req.body.seriesTo) {
+      const series = generateNumberSeries(req.body.seriesFrom, req.body.seriesTo, 5000);
+      numbers = [...new Set([...numbers, ...series.numbers])];
+    }
+    if (!numbers.length) throw new Error('Add karne ke numbers dalo ya series dalo');
+    const job = {
+      id: `add-job-${Date.now()}`,
+      enabled: true,
+      profileId: activeProfileId(req),
+      groupId,
+      remaining: numbers.slice(0, 5000),
+      total: numbers.slice(0, 5000).length,
+      batchSize: Math.max(1, Math.min(Number(req.body.batchSize) || 5, 10)),
+      intervalMinutes: Math.max(5, Number(req.body.intervalMinutes) || 30),
+      delayMs: Math.max(5000, Number(req.body.delayMs) || 8000),
+      results: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    saveAddJob(job);
+    startAddJob(job);
+    if (req.body.runFirstBatchNow) await runAddBatch(job);
+    res.json(job);
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/group-add-jobs/:id/stop', (req, res) => {
+  const jobs = readJson('add-jobs.json', []);
+  const job = jobs.find((j) => j.id === req.params.id);
+  if (!job) return res.status(404).json({ error: 'Add job not found' });
+  job.enabled = false;
+  job.updatedAt = new Date().toISOString();
+  writeJson('add-jobs.json', jobs);
+  stopAddJob(job.id);
+  res.json({ ok: true, job });
+});
+
+app.post('/api/group-add-jobs/:id/start', (req, res) => {
+  const jobs = readJson('add-jobs.json', []);
+  const job = jobs.find((j) => j.id === req.params.id);
+  if (!job) return res.status(404).json({ error: 'Add job not found' });
+  job.enabled = true;
+  job.updatedAt = new Date().toISOString();
+  writeJson('add-jobs.json', jobs);
+  startAddJob(job);
+  res.json({ ok: true, job });
+});
+
+app.post('/api/schedules', (req, res) => {
+  const schedules = readJson('schedules.json', []);
+  const schedule = {
+    id: `schedule-${Date.now()}`,
+    enabled: true,
+    startAt: req.body.startAt || null,
+    intervalMinutes: Number(req.body.intervalMinutes),
+    payload: {
+      profileId: activeProfileId(req),
+      message: req.body.message,
+      groupIds: req.body.groupIds || [],
+      numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])],
+      dryRun: Boolean(req.body.dryRun),
+      delayMs: req.body.delayMs,
+      randomDelayMs: req.body.randomDelayMs,
+      maxRecipients: req.body.maxRecipients
+    },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  schedules.push(schedule);
+  writeJson('schedules.json', schedules);
+  startSchedule(schedule);
+  res.json(schedule);
+});
+
+app.post('/api/schedules/:id/stop', (req, res) => {
+  const schedules = readJson('schedules.json', []);
+  const schedule = schedules.find((s) => s.id === req.params.id);
+  if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
+  schedule.enabled = false;
+  schedule.updatedAt = new Date().toISOString();
+  writeJson('schedules.json', schedules);
+  stopSchedule(req.params.id);
+  res.json({ ok: true, schedule });
+});
+
+app.post('/api/schedules/:id/start', (req, res) => {
+  const schedules = readJson('schedules.json', []);
+  const schedule = schedules.find((s) => s.id === req.params.id);
+  if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
+  schedule.enabled = true;
+  schedule.updatedAt = new Date().toISOString();
+  writeJson('schedules.json', schedules);
+  startSchedule(schedule);
+  res.json({ ok: true, schedule });
+});
+
+app.delete('/api/schedules/:id', (req, res) => {
+  stopSchedule(req.params.id);
+  const schedules = readJson('schedules.json', []).filter((s) => s.id !== req.params.id);
+  writeJson('schedules.json', schedules);
+  res.json({ ok: true });
+});
+
+const port = process.env.PORT || 3000;
+if (require.main === module) {
+  for (const schedule of readJson('schedules.json', [])) {
+    if (schedule.enabled !== false) startSchedule(schedule);
+  }
+  for (const job of readJson('add-jobs.json', [])) {
+    if (job.enabled) startAddJob(job);
+  }
+  app.listen(port, () => console.log(`WhatsApp Agent Sender running at http://localhost:${port}`));
+}
+
+module.exports = app;

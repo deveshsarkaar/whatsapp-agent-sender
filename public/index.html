@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhatsApp Agent Sender</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b5ed7">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="phone-shell">
+    <header class="appbar">
+      <div class="appbar-top">
+        <button id="menuBtn" class="icon-btn">☰</button>
+        <div class="brand"><span class="logo">WA</span><div><h1 id="pageTitle">WhatsApp Agent Sender</h1><p id="pageSub">Send bulk & automated WhatsApp messages using your own number</p></div></div>
+        <button id="downloadApp" class="download-btn">App download</button>
+      </div>
+      <div class="status-pill" id="connectionPill">● Not Connected</div>
+    </header>
+
+    <aside id="drawer" class="drawer">
+      <button id="drawerClose" class="drawer-close">×</button>
+      <div class="drawer-user"><span class="avatar">DS</span><div><b>Devesh Jain</b><small>WhatsApp Agent Sender</small></div></div>
+      <button data-nav="dashboard">Dashboard</button>
+      <button data-nav="sender">WhatsApp Sender</button>
+      <button data-nav="campaigns">Campaigns</button>
+      <button data-nav="contacts">Contacts</button>
+      <button data-nav="logs">Logs & Reports</button>
+      <button data-nav="settings" data-panel="templatesPanel">Message Templates</button>
+      <button data-nav="settings" data-panel="autoReplyPanel">Auto Reply (Bot)</button>
+      <button data-nav="accounts">WhatsApp Accounts</button>
+      <button data-nav="settings">Settings</button>
+      <button id="helpBtn">Help & Support</button>
+      <button id="docsBtn">Documentation</button>
+      <button id="checkUpdatesBtn">Check for Updates</button>
+      <button id="drawerLogout" class="danger-text">Logout</button>
+      <pre id="drawerResult"></pre>
+    </aside>
+
+    <main>
+      <div id="page-dashboard" class="page active">
+        <section class="desktop-only welcome-card">
+          <div><h2>Welcome Back, Devesh Jain</h2><p class="muted">Manage your WhatsApp accounts, campaigns and send bulk messages easily</p></div>
+          <div class="welcome-actions"><button id="dashAddAccount">+ Add WhatsApp Account</button><button id="dashBell" class="bell-btn">🔔</button><span class="avatar">DJ</span></div>
+        </section>
+        <section class="desktop-only desk-stats">
+          <div><i>➤</i><b id="deskSent">0</b><span>Messages Sent</span><em id="deskSentPct">0%</em></div>
+          <div><i>✓</i><b id="deskDelivered">0</b><span>Delivered</span><em id="deskDeliveredPct">0%</em></div>
+          <div><i>◷</i><b id="deskPending">0</b><span>Pending</span><em id="deskPendingPct">0%</em></div>
+          <div><i>×</i><b id="deskFailed">0</b><span>Failed</span><em id="deskFailedPct">0%</em></div>
+        </section>
+        <section class="card">
+          <div class="row-between"><div><h2>Dashboard</h2><p class="muted">Manage your accounts, campaigns and message performance</p></div></div>
+          <div class="row-between"><h3>Active WhatsApp Accounts (<span id="accountCount">0</span>)</h3><button id="manageAccounts" class="link-btn">Manage All →</button></div>
+          <div id="accountCards" class="account-cards"></div>
+          <div id="activeAccountCard"></div>
+          <div class="action-grid">
+            <button id="dashSend">Send Message</button>
+            <button id="dashCampaign" class="light-btn">New Campaign</button>
+            <button id="dashAutoReply" class="light-btn">Auto Reply</button>
+            <button id="dashImport" class="light-btn">Import Contacts</button>
+            <button id="dashSettings" class="light-btn">Settings</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="row-between"><h3>Today's Overview</h3><select id="overviewRange"><option value="today">Today</option><option value="7days">Last 7 Days</option></select></div>
+          <div class="overview-grid">
+            <div><b id="statSent">0</b><span>Messages Sent</span></div>
+            <div><b id="statDelivered">0</b><span>Delivered</span></div>
+            <div><b id="statPending">0</b><span>Pending</span></div>
+            <div><b id="statFailed">0</b><span>Failed</span></div>
+          </div>
+        </section>
+        <section class="card desktop-only">
+          <h3>Quick Actions</h3>
+          <div class="action-grid">
+            <button id="quickAddContacts" class="light-btn">Add Contacts</button>
+            <button id="quickUseTemplate" class="light-btn">Use Template</button>
+            <button id="quickSchedule" class="light-btn">Schedule Message</button>
+            <button id="quickReports" class="light-btn">View Reports</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="row-between"><h3>Recent Campaigns</h3><button id="viewAllCampaigns" class="link-btn">View All →</button></div>
+          <div id="recentCampaigns"></div>
+        </section>
+        <section class="card desktop-only">
+          <h3>Message Performance</h3>
+          <div class="performance-wrap"><div id="performanceDonut" class="donut"><b id="performanceTotal">0</b><span>Total</span></div><div id="performanceLegend"></div></div>
+        </section>
+        <section class="card desktop-only">
+          <h3>Daily Campaign Activity</h3>
+          <div id="activityChart" class="activity-chart"></div>
+        </section>
+      </div>
+
+      <div id="page-accounts" class="page">
+        <button id="addNewAccount" class="full-btn">+ Add New WhatsApp Account</button>
+        <section class="card">
+          <div class="row"><input id="profileName" placeholder="Account name, jaise Main Business"><input id="profilePhone" placeholder="Phone with country code"><button id="addProfile">Add account</button></div>
+          <div id="profiles"></div>
+          <div class="stats"><div><b id="acctTotal">0</b><span>Total Accounts</span></div><div><b id="acctConnected">0</b><span>Connected</span></div><div><b id="acctDisconnected">0</b><span>Disconnected</span></div></div>
+        </section>
+        <section class="card"><h3>Quick Tip</h3><p class="muted">You can add multiple WhatsApp accounts and switch between them anytime. Number Code bhejo dabane par code banega; SMS OTP nahi aayega, woh code usi WhatsApp ke Linked Devices me dalna hai.</p></section>
+      </div>
+
+      <div id="page-sender" class="page">
+        <div class="filter-row desktop-only">
+          <button id="tabSingle" class="filter active">Single Message</button>
+          <button id="tabTemplate" class="filter">Template Message</button>
+          <button id="tabAi" class="filter">AI Message</button>
+        </div>
+        <section class="card">
+          <div class="step-head"><span class="step">1</span><div><h2>Connect WhatsApp</h2><p>Scan the QR code or enter your WhatsApp number to connect securely</p></div></div>
+          <div class="two-btns"><button id="startProfile">Scan QR Code</button><button id="pairingCode" class="light-btn">Use Phone Number</button></div>
+          <div class="qr-box"><div class="qr-icon">▦</div><h3>Scan WhatsApp QR Code</h3><p>Open WhatsApp on your phone → Tap Linked Devices → Scan this QR Code</p><div id="connectBox"></div></div>
+        </section>
+
+        <section class="card">
+          <div class="step-head"><span class="step">2</span><div><h2>Compose Message</h2><p>Type your WhatsApp message here</p></div></div>
+          <textarea id="message" rows="5" placeholder="Enter your message..."></textarea>
+          <div class="grid2"><label>Message Delay (seconds)<input id="delaySeconds" type="number" value="5"></label><label>Random Delay (seconds)<input id="randomDelaySeconds" type="number" value="10"></label></div>
+          <input id="delayMs" type="hidden" value="5000">
+          <div class="grid2"><label>Max recipients<input id="maxRecipients" type="number" value="50"></label><label class="check"><input id="dryRun" type="checkbox"> Dry run</label></div>
+        </section>
+
+        <section class="card">
+          <div class="step-head"><span class="step">3</span><div><h2>Select Recipients</h2><p>Add contacts or groups to send messages</p></div></div>
+          <div class="recipient-cards">
+            <button id="choiceGroup" class="choice active">Group<br><small>Send to a group</small></button>
+            <button id="choiceContacts" class="choice">Contacts<br><small>Multiple numbers</small></button>
+            <button id="choiceUpload" class="choice">Import<br><small>Excel / CSV</small></button>
+          </div>
+          <p class="muted" id="recipientSummary">Recipients Contacts page se select karo.</p>
+        </section>
+
+        <section class="card">
+          <div class="step-head"><span class="step">4</span><div><h2>Schedule Message (Optional)</h2><p>Set date, time and repeat interval</p></div><span class="toggle-on">ON</span></div>
+          <div class="grid2"><label>Select Date<input id="scheduleDate" type="date"></label><label>Select Time<input id="scheduleTime" type="time"></label></div>
+          <div class="row"><label>Repeat minutes<input id="intervalMinutes" type="number" value="120"></label><button id="startSchedule">Schedule ON karo</button></div>
+        </section>
+        <div class="two-btns"><button id="senderSaveTemplate" class="light-btn">Save as Template</button><button id="sendNow" class="start-sending">➤ Send Now</button></div>
+      </div>
+
+      <div id="page-campaigns" class="page">
+        <button id="createCampaign" class="full-btn">+ Create New Campaign</button>
+        <div class="filter-row">
+          <button data-campaign-filter="all" class="filter active">All</button>
+          <button data-campaign-filter="running" class="filter">Running</button>
+          <button data-campaign-filter="completed" class="filter">Completed</button>
+          <button data-campaign-filter="scheduled" class="filter">Scheduled</button>
+        </div>
+        <div id="campaigns"></div>
+        <section class="card"><h2>Schedules</h2><div id="schedules"></div></section>
+        <section class="card"><h2>Slow Add Jobs</h2><div id="addJobs"></div></section>
+      </div>
+
+      <div id="page-contacts" class="page">
+        <div class="filter-row">
+          <button data-contact-tab="groups" class="filter active">Groups</button>
+          <button data-contact-tab="saved" class="filter">Saved Lists</button>
+          <button data-contact-tab="all" class="filter">All Contacts</button>
+        </div>
+        <div class="row"><input id="groupSearch" placeholder="Search groups..."><button id="syncGroups">Sync Groups from WhatsApp</button></div>
+        <div id="contact-groups" class="contact-tab active">
+          <div class="two-btns"><button id="loadTargets">Mere group/community/channel</button><button id="loadGroups" class="light-btn">Saare groups</button></div>
+          <div id="targets"></div><div id="groups"></div>
+        </div>
+        <div id="contact-saved" class="contact-tab">
+          <div class="row"><input id="savedListName" placeholder="List name"><button id="saveListBtn">Current selection save karo</button></div>
+          <div id="savedLists"></div>
+        </div>
+        <div id="contact-all" class="contact-tab">
+          <textarea id="numbersText" rows="4" placeholder="Numbers, one per line ya comma se"></textarea>
+          <div class="row"><input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.txt"><button id="uploadNumbers">Upload file</button></div>
+          <div id="numbersPreview"></div><div id="allContacts"></div>
+        </div>
+      </div>
+
+      <div id="page-logs" class="page">
+        <div class="filter-row">
+          <button data-log-tab="message" class="filter active">Message Logs</button>
+          <button data-log-tab="campaign" class="filter">Campaign Reports</button>
+          <button data-log-tab="account" class="filter">Account Reports</button>
+        </div>
+        <div class="filter-row">
+          <button data-log-filter="all" class="filter active">All</button>
+          <button data-log-filter="sent" class="filter">Sent</button>
+          <button data-log-filter="failed" class="filter">Failed</button>
+          <button data-log-filter="pending" class="filter">Pending</button>
+        </div>
+        <div class="stats"><div><b id="logTotal">0</b><span>Total</span></div><div><b id="logSent">0</b><span>Sent</span></div><div><b id="logFailed">0</b><span>Failed</span></div></div>
+        <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export Report</a><button id="refresh">Refresh</button></div>
+        <div id="logList"></div>
+        <section class="card"><h2>Raw Status</h2><pre id="status"></pre></section>
+      </div>
+
+      <div id="page-settings" class="page">
+        <section class="card settings-menu">
+          <button id="openAccounts">WhatsApp Accounts<small>Manage multiple WhatsApp connections</small></button>
+          <button data-panel="templatesPanel">Message Templates<small>Create and edit reusable templates</small></button>
+          <button data-panel="sendingPanel">Sending Settings<small>Speed, delay, retry and behavior</small></button>
+          <button data-panel="autoReplyPanel">Auto Reply (Bot)<small>Set auto replies for incoming messages</small></button>
+          <button data-panel="webhookPanel">Webhook & API<small>Integrate with your own apps/workflows</small></button>
+          <button data-panel="dataPanel">Data & Storage<small>Manage contacts, logs and backups</small></button>
+          <button data-panel="generalPanel">General Settings<small>App, language and other preferences</small></button>
+        </section>
+
+        <section id="accountsPanel" class="card panel active"><h2>WhatsApp Accounts</h2>
+          <p class="muted">Accounts add/select karne ke liye WhatsApp Accounts page kholo.</p>
+          <button id="openAccountsPanel" class="full-btn">Accounts kholo</button>
+          <div class="row"><button id="logoutProfile" class="secondary">Active logout</button><button id="removeProfile" class="danger">Active remove</button></div>
+        </section>
+
+        <section id="templatesPanel" class="card panel"><h2>Message Templates</h2>
+          <input id="templateSearch" placeholder="Search templates...">
+          <div class="row"><input id="templateName" placeholder="Template name"><button id="saveTemplateBtn">Current message save karo</button></div>
+          <div id="templates"></div>
+        </section>
+
+        <section id="sendingPanel" class="card panel"><h2>Sending Settings</h2>
+          <div class="grid2"><label>Sending Speed<select id="settingSpeed"><option>30 messages / min</option><option>Slow safe</option></select></label><label>Retry on Failure<select id="settingRetry"><option>3 attempts</option><option>1 attempt</option></select></label><label>After Sending<select id="settingAfter"><option>Do nothing</option><option>Save log</option></select></label><label>Number Order<select id="settingOrder"><option>Random</option><option>Same order</option></select></label></div>
+          <button id="saveSettingsBtn" class="full-btn">Settings save karo</button>
+        </section>
+
+        <section id="autoReplyPanel" class="card panel"><h2>Auto Reply (Bot)</h2>
+          <div class="row"><button id="autoBotToggle">Bot Active: ON</button><button id="autoWelcomeBtn" class="light-btn">Welcome rule add karo</button></div>
+          <div class="row"><input id="autoKeyword" placeholder="Keyword, jaise price"><input id="autoReplyText" placeholder="Reply message"><button id="saveAutoReplyBtn">Rule add karo</button></div>
+          <div id="autoReplies"></div>
+        </section>
+
+        <section id="webhookPanel" class="card panel"><h2>Webhook & API</h2>
+          <div class="row"><input id="webhookUrl" placeholder="https://your-site.com/webhook"><button id="saveWebhookBtn">Save</button><button id="testWebhookBtn">Test</button></div>
+          <pre id="webhookResult"></pre>
+        </section>
+
+        <section id="dataPanel" class="card panel"><h2>Data & Storage</h2>
+          <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export logs</a><button id="clearLogsBtn" class="danger">Logs clear karo</button></div>
+          <div class="row"><input id="groupLink" placeholder="WhatsApp group link paste karo"><button id="inspectGroupLink">Check Group Link</button></div>
+          <pre id="groupLinkResult"></pre>
+          <div class="row"><input id="addGroupId" placeholder="Group ID"></div>
+          <div class="grid2"><input id="seriesFrom" placeholder="Series start number"><input id="seriesTo" placeholder="Series end number"></div>
+          <button id="previewSeries" class="full-btn">Series preview</button><div id="seriesPreview"></div>
+          <div class="grid2"><label>Batch size<input id="addBatchSize" type="number" value="5"></label><label>Har kitne minute<input id="addIntervalMinutes" type="number" value="30"></label></div>
+          <label class="check"><input id="consentConfirmed" type="checkbox"> In numbers ne join ki haan di hai</label>
+          <button id="startAddJob" class="full-btn">Slow add schedule ON karo</button>
+        </section>
+
+        <section id="generalPanel" class="card panel"><h2>General Settings</h2>
+          <div class="grid2"><label>App Name<input id="settingAppName" value="WhatsApp Agent Sender"></label><label>Language<select id="settingLanguage"><option>Hinglish</option><option>English</option></select></label><label>Theme<select id="settingTheme"><option>Blue</option><option>Green</option></select></label><label class="check"><input id="settingDeliveryReports" type="checkbox" checked> Enable Delivery Reports</label><label class="check"><input id="settingAutoClean" type="checkbox"> Auto Clean Old Logs</label></div>
+          <button id="saveGeneralBtn" class="full-btn">General settings save karo</button>
+          <textarea id="commandText" rows="3" placeholder="Agent command: VIP groups me ye message har 2 ghante bhejo: ..."></textarea>
+          <button id="parseCommand" class="full-btn">Command samjho</button><pre id="commandResult"></pre>
+        </section>
+      </div>
+    </main>
+
+    <nav class="bottom-nav">
+      <div class="desktop-only sidebar-brand"><span class="logo">WA</span><div><b>WhatsApp</b><small>Agent Sender</small></div></div>
+      <button data-nav="dashboard" class="active">⌂ Dashboard</button>
+      <button data-nav="sender" class="desktop-only">➤ Send Message</button>
+      <button data-nav="campaigns">➤ Campaigns</button>
+      <button data-nav="accounts" class="desktop-only">▣ WhatsApp Accounts</button>
+      <button data-nav="contacts">👥 Contacts & Groups</button>
+      <button data-nav="settings" data-panel="templatesPanel" class="desktop-only">▤ Message Templates</button>
+      <button data-nav="settings" data-panel="autoReplyPanel" class="desktop-only">🤖 Auto Reply (Bot)</button>
+      <button data-nav="logs">📊 Logs & Reports</button>
+      <button data-nav="settings">⚙ Settings</button>
+      <div class="desktop-only sidebar-usage"><b>Usage</b><p>Messages: <span id="sidebarUsage">0</span></p><div class="progress"><i id="sidebarUsageBar" style="width:0%"></i></div><button id="sidebarReports">View Reports</button></div>
+      <div class="desktop-only sidebar-user"><span class="avatar">DJ</span><div><b>Devesh Jain</b><small>WhatsApp Agent Sender</small></div></div>
+    </nav>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
