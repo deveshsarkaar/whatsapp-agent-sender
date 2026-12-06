@@ -7,6 +7,15 @@ let settingsLoaded = false;
 let lastProfilesHtml = '';
 let lastConnectHtml = '';
 let refreshTimer = null;
+let lastConnectedProfileId = null;
+function isConnected(profile) {
+  return Boolean(profile?.connected || profile?.status === 'ready' || profile?.status === 'authenticated' || profile?.socketState === 'CONNECTED');
+}
+function connectionLabel(profile) {
+  if (isConnected(profile)) return 'Connected';
+  if (['starting', 'qr', 'pairing_code'].includes(profile?.status)) return 'Connecting';
+  return 'Disconnected';
+}
 
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
@@ -134,7 +143,15 @@ async function refresh() {
   state = await api('/api/state');
   renderProfiles();
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
-  document.getElementById('connectionPill').textContent = active?.status === 'ready' ? '● Connected' : '● Not Connected';
+  document.getElementById('connectionPill').textContent = isConnected(active) ? '● Connected' : active && ['starting', 'qr', 'pairing_code'].includes(active.status) ? '● Connecting' : '● Not Connected';
+  if (isConnected(active) && lastConnectedProfileId !== active.id) {
+    lastConnectedProfileId = active.id;
+    setTimeout(() => {
+      document.getElementById('loadTargets')?.click();
+      document.getElementById('loadGroups')?.click();
+    }, 300);
+  }
+  if (!isConnected(active)) lastConnectedProfileId = null;
   document.getElementById('status').textContent = JSON.stringify(state, null, 2);
   if (!settingsLoaded && state.settings) {
     if (state.settings.webhookUrl) document.getElementById('webhookUrl').value = state.settings.webhookUrl;
@@ -155,10 +172,10 @@ function profileStats(profileId) {
 }
 function renderDashboard() {
   const profiles = state.profiles || [];
-  document.getElementById('accountCount').textContent = profiles.filter((p) => p.status === 'ready').length;
-  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><b>${p.name}</b><span class="kebab">⋮</span></span><span class="acct-status ${p.status === 'ready' ? 'on' : ''}">● ${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><small class="acct-phone">${p.info?.wid || p.phone || 'Number connect nahi'}</small><span class="acct-stats"><small>➤ ${stats.total}<br>Sent</small><small>✓ ${deliveredPct}%<br>Delivered</small></span></button>`; }).join('') + `<button class="account-card add-acct" onclick="showPage('accounts')"><b>+ Add Account</b><small>Naya WhatsApp jodo</small></button>`;
+  document.getElementById('accountCount').textContent = profiles.filter((p) => isConnected(p)).length;
+  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><b>${p.name}</b><span class="kebab">⋮</span></span><span class="acct-status ${isConnected(p) ? 'on' : ''}">● ${connectionLabel(p)}</span><small class="acct-phone">${p.info?.wid || p.phone || 'Number connect nahi'}</small><span class="acct-stats"><small>➤ ${stats.total}<br>Sent</small><small>✓ ${deliveredPct}%<br>Delivered</small></span></button>`; }).join('') + `<button class="account-card add-acct" onclick="showPage('accounts')"><b>+ Add Account</b><small>Naya WhatsApp jodo</small></button>`;
   const active = profiles.find((p) => p.id === state.activeProfileId);
-  document.getElementById('activeAccountCard').innerHTML = active ? `<div class="account-row ${active.status === 'ready' ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${active.status === 'ready' ? 'running' : ''}">${active.status === 'ready' ? 'Connected' : 'Disconnected'}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
+  document.getElementById('activeAccountCard').innerHTML = active ? `<div class="account-row ${isConnected(active) ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${isConnected(active) ? 'running' : ''}">${connectionLabel(active)}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
   const range = document.getElementById('overviewRange')?.value || 'today';
   const since = range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : new Date().setHours(0, 0, 0, 0);
   const logs = flatLogs().filter((l) => new Date(l.at || 0).getTime() >= since);
@@ -196,21 +213,21 @@ function renderDashboard() {
   }
 }
 function renderProfiles() {
-  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${p.status === 'ready' ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${p.status === 'ready' ? 'running' : ''}">${p.status === 'ready' ? 'Connected' : 'Disconnected'}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">QR ban raha hai, kuch second ruko...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${isConnected(p) ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${isConnected(p) ? 'running' : ''}">${connectionLabel(p)}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : ''}${p.status === 'pairing_code' && !p.pairingCode ? '<p class="qr-status">Number code ban raha hai...</p>' : ''}${p.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
   if (profilesHtml !== lastProfilesHtml) {
     document.getElementById('profiles').innerHTML = profilesHtml;
     lastProfilesHtml = profilesHtml;
   }
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
-  const connectHtml = active?.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${active.qrDataUrl}"></div><p class="qr-status">QR ready hai. WhatsApp > Linked Devices se scan karo.</p>` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : active?.status === 'starting' ? '<p class="qr-status">QR ban raha hai, kuch second ruko...</p>' : active?.error ? `<p class="qr-status">QR nahi bana: ${active.error}</p><button type="button" onclick="document.getElementById('startProfile').click()">Dobara QR banao</button>` : '<button type="button" onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
+  const connectHtml = active?.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${active.qrDataUrl}"></div><p class="qr-status">QR ready hai. WhatsApp > Linked Devices se scan karo.</p>` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : active?.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : active?.status === 'pairing_code' ? '<p class="qr-status">Number code ban raha hai...</p>' : active?.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : active?.error ? `<p class="qr-status">QR nahi bana: ${active.error}</p><button type="button" onclick="document.getElementById('startProfile').click()">Dobara QR banao</button>` : '<button type="button" onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
   if (connectHtml !== lastConnectHtml) {
     document.getElementById('connectBox').innerHTML = connectHtml;
     lastConnectHtml = connectHtml;
   }
   if (document.getElementById('acctTotal')) {
     document.getElementById('acctTotal').textContent = state.profiles.length;
-    document.getElementById('acctConnected').textContent = state.profiles.filter((p) => p.status === 'ready').length;
-    document.getElementById('acctDisconnected').textContent = state.profiles.filter((p) => p.status !== 'ready').length;
+    document.getElementById('acctConnected').textContent = state.profiles.filter((p) => isConnected(p)).length;
+    document.getElementById('acctDisconnected').textContent = state.profiles.filter((p) => !isConnected(p)).length;
   }
   if (document.getElementById('autoBotToggle')) document.getElementById('autoBotToggle').textContent = `Bot Active: ${state.settings?.autoReplyEnabled === false ? 'OFF' : 'ON'}`;
 }
@@ -319,8 +336,32 @@ document.getElementById('choiceContacts').onclick = () => { showPage('contacts')
 document.getElementById('choiceUpload').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
 document.querySelectorAll('[data-contact-tab]').forEach((btn) => btn.onclick = () => { document.querySelectorAll('[data-contact-tab]').forEach((b) => b.classList.toggle('active', b === btn)); document.querySelectorAll('.contact-tab').forEach((el) => el.classList.toggle('active', el.id === `contact-${btn.dataset.contactTab}`)); });
 document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); };
-document.getElementById('loadGroups').onclick = async () => { const groups = await api(`/api/groups?profileId=${activeId()}`); const q = document.getElementById('groupSearch').value.toLowerCase(); document.getElementById('groups').innerHTML = groups.filter((g) => g.name.toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name}</label>`).join('') || 'Groups nahi mile'; };
-document.getElementById('loadTargets').onclick = async () => { const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`); const q = document.getElementById('groupSearch').value.toLowerCase(); document.getElementById('targets').innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile'; };
+async function loadGroupsList() {
+  const box = document.getElementById('groups');
+  box.innerHTML = 'Groups load ho rahe hain...';
+  try {
+    const groups = await api(`/api/groups?profileId=${activeId()}`);
+    const q = document.getElementById('groupSearch').value.toLowerCase();
+    box.innerHTML = groups.filter((g) => (g.name || '').toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name || g.id}</label>`).join('') || 'Groups nahi mile';
+    renderLists();
+  } catch (error) {
+    box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
+  }
+}
+async function loadTargetsList() {
+  const box = document.getElementById('targets');
+  box.innerHTML = 'Groups/channels load ho rahe hain...';
+  try {
+    const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
+    const q = document.getElementById('groupSearch').value.toLowerCase();
+    box.innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
+    renderLists();
+  } catch (error) {
+    box.innerHTML = `Groups/channels load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
+  }
+}
+document.getElementById('loadGroups').onclick = loadGroupsList;
+document.getElementById('loadTargets').onclick = loadTargetsList;
 document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Pehle file chuno'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers mile`; renderLists(); };
 document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
 
@@ -358,7 +399,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 document.getElementById('refresh').onclick = refresh;
 async function refreshLoop() {
   try { await refresh(); } catch {}
-  const needsFastPoll = (state.profiles || []).some((p) => ['starting', 'qr', 'pairing_code'].includes(p.status));
+  const needsFastPoll = (state.profiles || []).some((p) => ['starting', 'qr', 'pairing_code', 'authenticated'].includes(p.status));
   refreshTimer = setTimeout(refreshLoop, needsFastPoll ? 2000 : 5000);
 }
 refreshLoop();

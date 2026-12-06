@@ -49,22 +49,25 @@ function summarizeGroup(chat, myWid) {
 
 function summarizeTarget(chat, myWid) {
   const id = chat?.id?._serialized || chat?.id || null;
-  const participants = Array.isArray(chat?.participants) ? chat.participants : [];
+  const participants = Array.isArray(chat?.participants) ? chat.participants : (Array.isArray(chat?.groupMetadata?.participants) ? chat.groupMetadata.participants : []);
   const me = participants.find((p) => participantId(p) === myWid);
+  const isGroup = Boolean(chat?.isGroup || chat?.id?.server === 'g.us' || String(id || '').endsWith('@g.us'));
   const isChannel = Boolean(chat?.isChannel || String(id || '').endsWith('@newsletter') || chat?.id?.server === 'newsletter');
   const isCommunityAnnouncement = Boolean(chat?.isCommunityAnnouncement || chat?.groupMetadata?.isCommunityAnnouncement || chat?.isParentGroup);
   const isCommunitySubgroup = Boolean(chat?.parentGroupId || chat?.groupMetadata?.parentGroupId || chat?.isSubGroup);
-  const type = isChannel ? 'channel' : isCommunityAnnouncement ? 'community_announcement' : isCommunitySubgroup ? 'community_group' : chat?.isGroup ? 'group' : 'chat';
+  const type = isChannel ? 'channel' : isCommunityAnnouncement ? 'community_announcement' : isCommunitySubgroup ? 'community_group' : isGroup ? 'group' : 'chat';
   const isAdmin = Boolean(me?.isAdmin || me?.isSuperAdmin || chat?.isAdmin || chat?.role === 'admin' || chat?.role === 'owner');
   const isOwner = Boolean(me?.isSuperAdmin || chat?.isOwner || chat?.role === 'owner');
-  const canSend = isChannel ? !chat?.isReadOnly : Boolean(chat?.isGroup && !chat?.isReadOnly);
+  const adminUnknown = Boolean(isGroup && !participants.length && !isAdmin && !isOwner);
+  const canSend = isChannel ? !chat?.isReadOnly : Boolean(isGroup && !chat?.isReadOnly);
   return {
     id,
-    name: chat?.name || null,
+    name: chat?.name || chat?.formattedTitle || chat?.groupMetadata?.subject || id,
     type,
-    participants: participants.length || chat?.participants?.length || chat?.subscriberCount || null,
+    participants: participants.length || chat?.subscriberCount || null,
     isAdmin,
     isOwner,
+    adminUnknown,
     own: Boolean(isAdmin || isOwner),
     canSend,
     isReadOnly: Boolean(chat?.isReadOnly)
@@ -72,28 +75,26 @@ function summarizeTarget(chat, myWid) {
 }
 
 async function listTargets(manager, profileId, { ownOnly = false } = {}) {
-  const client = manager.getClient(profileId);
-  if (!client || manager.getProfileState(profileId).status !== 'ready') throw new Error('Profile is not ready');
-  const myWid = client.info?.wid?._serialized || null;
-  const chats = await client.getChats();
+  const client = await manager.ensureReady(profileId);
+  const myWid = client.info?.wid?._serialized || manager.getProfileState(profileId).info?.wid || null;
+  const chats = await manager.getChatsWithRetry(profileId);
   return chats
     .map((chat) => summarizeTarget(chat, myWid))
-    .filter((target) => ['group', 'community_announcement', 'community_group', 'channel'].includes(target.type))
-    .filter((target) => !ownOnly || target.own)
+    .filter((target) => target.id && ['group', 'community_announcement', 'community_group', 'channel'].includes(target.type))
+    .filter((target) => !ownOnly || target.own || target.adminUnknown)
     .sort((a, b) => `${a.type}-${a.name || ''}`.localeCompare(`${b.type}-${b.name || ''}`));
 }
 
 async function inspectGroupLink(manager, profileId, link) {
   const inviteCode = parseInviteCode(link);
   if (!inviteCode) throw new Error('Valid WhatsApp group link dalo');
-  const client = manager.getClient(profileId);
-  if (!client || manager.getProfileState(profileId).status !== 'ready') throw new Error('Profile is not ready');
-  const myWid = client.info?.wid?._serialized || null;
+  const client = await manager.ensureReady(profileId);
+  const myWid = client.info?.wid?._serialized || manager.getProfileState(profileId).info?.wid || null;
   let inviteInfo = null;
   if (typeof client.getInviteInfo === 'function') {
     inviteInfo = await client.getInviteInfo(inviteCode).catch((error) => ({ error: error.message }));
   }
-  const chats = await client.getChats();
+  const chats = await manager.getChatsWithRetry(profileId);
   const joined = chats.find((chat) => chat.isGroup && (chat.inviteCode === inviteCode || chat.id?._serialized === inviteInfo?.id?._serialized || chat.name === inviteInfo?.subject || chat.name === inviteInfo?.name));
   const summary = joined ? summarizeGroup(joined, myWid) : {
     id: inviteInfo?.id?._serialized || null,
@@ -116,8 +117,7 @@ async function inspectGroupLink(manager, profileId, link) {
 }
 
 async function addParticipantsBatch(manager, profileId, groupId, numbers, { delayMs = 8000 } = {}) {
-  const client = manager.getClient(profileId);
-  if (!client || manager.getProfileState(profileId).status !== 'ready') throw new Error('Profile is not ready');
+  const client = await manager.ensureReady(profileId);
   const chat = await client.getChatById(groupId);
   if (!chat || !chat.isGroup) throw new Error('Group not found');
   const myWid = client.info?.wid?._serialized || null;

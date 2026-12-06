@@ -35,10 +35,7 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun
     ...numbers.map((number) => ({ type: 'number', id: number, label: number }))
   ];
   if (!recipients.length) throw new Error('No recipients selected');
-  const client = manager.getClient(profileId);
-  if (!dryRun && (!client || manager.getProfileState(profileId).status !== 'ready')) {
-    throw new Error('WhatsApp profile is not ready');
-  }
+  const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
   return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients });
 }
 
@@ -117,7 +114,8 @@ function stopAddJob(id) {
   }
 }
 
-app.get('/api/state', (req, res) => {
+app.get('/api/state', async (req, res) => {
+  await manager.syncAllStates().catch(() => {});
   res.json({
     ...manager.publicState(),
     schedules: readJson('schedules.json', []),
