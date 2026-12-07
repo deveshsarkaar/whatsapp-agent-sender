@@ -400,6 +400,13 @@ async function refresh() {
     if (state.settings.order) document.getElementById('settingOrder').value = state.settings.order;
     if (state.settings.language) document.getElementById('settingLanguage').value = state.settings.language;
     if (state.settings.theme) document.getElementById('settingTheme').value = state.settings.theme;
+    const ab = state.settings.antiBan || {};
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.checked = Boolean(v); };
+    setChk('antiBanEnabled', ab.enabled); setVal('antiBanMinDelay', ab.minDelaySec); setVal('antiBanMaxDelay', ab.maxDelaySec);
+    setVal('antiBanBatchSize', ab.batchSize); setVal('antiBanDailyLimit', ab.dailyLimit);
+    setVal('antiBanBreakMin', ab.batchBreakMinSec); setVal('antiBanBreakMax', ab.batchBreakMaxSec);
+    setChk('antiBanTyping', ab.typingSimulation); setChk('antiBanVariation', ab.messageVariation); setChk('antiBanRotateFp', ab.rotateFingerprintOnReconnect);
     settingsLoaded = true;
   }
   renderCampaigns(); renderLogs(); renderLists(); renderDashboard();
@@ -503,6 +510,7 @@ function renderProfiles() {
       ${p.pairingCode ? `<div class="acct-pairing"><h3>Number code: ${p.pairingCode}</h3><p>No SMS OTP will arrive. Enter this code in WhatsApp &gt; Linked Devices &gt; Link with phone number.</p></div>` : ''}
       ${p.error ? `<div class="acct-error">Error: ${p.error}</div>` : ''}
       <div class="acct-actions-row">
+        <button type="button" class="light-btn" onclick="event.stopPropagation();viewProfileById('${p.id}')">View</button>
         <button type="button" class="acct-btn-qr" onclick="event.stopPropagation();startProfileById('${p.id}')">${qrIcon}QR Connect</button>
         <button type="button" class="acct-btn-code" onclick="event.stopPropagation();pairingCodeById('${p.id}')">${hashIcon}Enter Number Code</button>
         <button type="button" class="secondary" onclick="event.stopPropagation();logoutProfileById('${p.id}')">${logoutIcon}Logout</button>
@@ -784,6 +792,25 @@ document.querySelectorAll('[data-panel]').forEach((btn) => btn.onclick = () => {
 
 document.getElementById('saveTemplateBtn').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
 document.getElementById('saveSettingsBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ speed: settingSpeed.value, retry: settingRetry.value, after: settingAfter.value, order: settingOrder.value }) }); refresh(); };
+document.getElementById('saveAntiBanBtn').onclick = async () => {
+  const num = (id, fallback) => { const v = Number(document.getElementById(id)?.value); return Number.isFinite(v) ? v : fallback; };
+  await api('/api/settings', { method: 'POST', body: JSON.stringify({ antiBan: {
+    enabled: document.getElementById('antiBanEnabled').checked,
+    minDelaySec: num('antiBanMinDelay', 8), maxDelaySec: num('antiBanMaxDelay', 25),
+    batchSize: num('antiBanBatchSize', 10), dailyLimit: num('antiBanDailyLimit', 0),
+    batchBreakMinSec: num('antiBanBreakMin', 300), batchBreakMaxSec: num('antiBanBreakMax', 900),
+    typingSimulation: document.getElementById('antiBanTyping').checked,
+    messageVariation: document.getElementById('antiBanVariation').checked,
+    rotateFingerprintOnReconnect: document.getElementById('antiBanRotateFp').checked
+  } }) });
+  showToast('Anti-ban settings saved');
+  refresh();
+};
+async function viewProfileById(id) {
+  const d = await api(`/api/profiles/${id}`);
+  const fp = d.currentFingerprint?.label || 'Not generated yet';
+  showInfo(`Profile: ${d.name || d.id}`, `<div class="list-card"><b>Status</b><p>${d.status || 'unknown'}${d.isActive ? ' · Active account' : ''}</p></div><div class="list-card"><b>Phone</b><p>${d.info?.wid || d.phone || 'Not connected yet'}</p></div><div class="list-card"><b>Proxy</b><p>${d.currentProxyLabel || 'VPS IP (no proxy)'}</p></div><div class="list-card"><b>Fingerprint</b><p>${fp}</p></div><div class="list-card"><b>Messages</b><p>Sent today: ${d.sentToday ?? 0} · Total: ${d.sentTotal ?? 0}</p></div><div class="list-card"><b>Last seen</b><p>${d.lastSeen || 'Never'}</p></div>`);
+}
 document.getElementById('saveGeneralBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ appName: settingAppName.value, language: settingLanguage.value, theme: settingTheme.value, deliveryReports: settingDeliveryReports.checked, autoCleanLogs: settingAutoClean.checked }) }); refresh(); };
 document.getElementById('saveAutoReplyBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: autoKeyword.value, reply: autoReplyText.value }) }); refresh(); };
 document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook saved'; refresh(); };

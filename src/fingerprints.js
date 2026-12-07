@@ -114,6 +114,18 @@ function getOrCreateFingerprint(profileId, country, randomFn = Math.random) {
   return fp;
 }
 
+// Replace a profile's fingerprint with a freshly generated one (used
+// when the anti-ban setting "rotate fingerprint on reconnect" is on).
+// The old fingerprint is discarded, so WhatsApp sees a new device.
+function rotateFingerprint(profileId, country, randomFn = Math.random) {
+  if (!profileId) throw new Error('Profile id required');
+  const all = loadFingerprints();
+  const fp = generateFingerprint(String(country || '').trim().toUpperCase() || null, randomFn);
+  all[profileId] = fp;
+  saveFingerprints(all);
+  return fp;
+}
+
 module.exports = {
   VIEWPORTS,
   TIMEZONE_LOCALES,
@@ -125,5 +137,6 @@ module.exports = {
   generateFingerprint,
   loadFingerprints,
   saveFingerprints,
-  getOrCreateFingerprint
+  getOrCreateFingerprint,
+  rotateFingerprint
 };

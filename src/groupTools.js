@@ -1,4 +1,5 @@
 const { normalizePhone, phoneToChatId } = require('./phone');
+const { getAntiBan, randomDelayMs, randomBatchBreakMs } = require('./antiBan');
 
 function parseInviteCode(input) {
   const text = String(input || '').trim();
@@ -190,6 +191,12 @@ function classifyAddResult(result) {
 
 async function addParticipantsBatch(manager, profileId, groupId, numbers, options = {}) {
   const { delayMs, batchDelayMs } = normalizeAddDelays(options);
+  // Anti-ban randomisation applies only when an antiBan object is passed
+  // (server passes the saved settings); without it, the explicit
+  // delayMs/batchDelayMs are used exactly as given.
+  const antiBan = options.antiBan ? getAntiBan({ antiBan: options.antiBan }) : null;
+  const perNumberDelayMs = () => (antiBan && antiBan.enabled ? randomDelayMs(antiBan) : delayMs);
+  const batchPauseMs = () => (antiBan && antiBan.enabled ? randomBatchBreakMs(antiBan) : batchDelayMs);
   const inviteOnFail = options.inviteOnFail !== false;
   const sleepFn = typeof options.sleep === 'function'
     ? options.sleep
@@ -250,10 +257,12 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, option
       }
       results.push(await tryInvite(number, chatId, error.message));
     }
-    if (delayMs > 0) await sleepFn(delayMs);
+    const waitMs = perNumberDelayMs();
+    if (waitMs > 0) await sleepFn(waitMs);
   }
   // Extra pause after a batch — the gap before the next batch.
-  if (attempted && !fatalBreak && batchDelayMs > 0) await sleepFn(batchDelayMs);
+  const pauseMs = batchPauseMs();
+  if (attempted && !fatalBreak && pauseMs > 0) await sleepFn(pauseMs);
   return { group: summary, results };
 }
 

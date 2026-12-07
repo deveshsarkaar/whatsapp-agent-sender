@@ -47,7 +47,8 @@ A stable fingerprint is created for each profile and saved in `data/fingerprints
 ## Safety
 
 - Use dry-run first.
-- Keep delays between messages and a max-recipient limit.
+- Anti-ban behaviour is ON by default (Settings → Sending Settings → Anti-Ban Settings): random delay between messages (default 8–25 seconds), a long random break (default 5–15 minutes) after every 10 messages, typing simulation, and message variation — write `{option A|option B}` in a message and each person gets a different version. Group adds use the same random delays. A daily per-account limit can be set; 0 means unlimited. On reconnect, a different enabled residential proxy is used when one exists, and the fingerprint can optionally rotate too. None of this makes a ban impossible — WhatsApp can still restrict any number, especially for repeated identical promotional messages. Only message or add people who agreed to be contacted.
+- There is no limit on the number of WhatsApp accounts/profiles, and no limit on recipients (Max recipients 0 = unlimited). Every account can be viewed (Accounts → View), logged out, or removed individually.
 - Repeated identical promotional messages can trigger WhatsApp reports, restrictions, or bans.
 - For large-scale legitimate outreach, the official WhatsApp Business API with opt-in users and approved templates is the safer route.
 - Do not commit `data/`, `.wwebjs_auth`, uploads, logs, or session files.

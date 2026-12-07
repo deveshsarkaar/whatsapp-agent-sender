@@ -213,7 +213,7 @@
             <div class="grid3">
               <label class="field-label">Message Delay (sec)<input id="campDelay" type="number" value="5" min="0"></label>
               <label class="field-label">Random Delay (sec)<input id="campRandomDelay" type="number" value="10" min="0"></label>
-              <label class="field-label">Max Recipients<input id="campMaxRecipients" type="number" value="50" min="1"></label>
+              <label class="field-label">Max Recipients (0 = unlimited)<input id="campMaxRecipients" type="number" value="0" min="0"></label>
             </div>
             <label class="check wiz-dry"><input id="campDryRun" type="checkbox"> Dry Run (Test Mode) <span class="info-dot" title="In dry run, the message is not actually sent — it is only a test.">i</span></label>
           </section>
@@ -311,7 +311,7 @@
           <textarea id="message" rows="5" placeholder="Enter your message..."></textarea>
           <div class="grid2"><label>Message Delay (seconds)<input id="delaySeconds" type="number" value="5"></label><label>Random Delay (seconds)<input id="randomDelaySeconds" type="number" value="10"></label></div>
           <input id="delayMs" type="hidden" value="5000">
-          <div class="grid2"><label>Max recipients<input id="maxRecipients" type="number" value="50"></label><label class="check"><input id="dryRun" type="checkbox"> Dry run</label></div>
+          <div class="grid2"><label>Max recipients (0 = unlimited)<input id="maxRecipients" type="number" value="0" min="0"></label><label class="check"><input id="dryRun" type="checkbox"> Dry run</label></div>
         </section>
 
         <section class="card">
@@ -487,6 +487,17 @@
         <section id="sendingPanel" class="card panel"><h2>Sending Settings</h2>
           <div class="grid2"><label>Sending Speed<select id="settingSpeed"><option>30 messages / min</option><option>Slow safe</option></select></label><label>Retry on Failure<select id="settingRetry"><option>3 attempts</option><option>1 attempt</option></select></label><label>After Sending<select id="settingAfter"><option>Do nothing</option><option>Save log</option></select></label><label>Number Order<select id="settingOrder"><option>Random</option><option>Same order</option></select></label></div>
           <button id="saveSettingsBtn" class="full-btn">Save Settings</button>
+          <h3 style="margin-top:18px">Anti-Ban Settings</h3>
+          <p class="muted">Makes sending behave like a human: random delays, long breaks after small batches, typing simulation and a different message text each time (use {option A|option B} in your message). This lowers the ban risk — it never removes it. WhatsApp can still ban any number, so only message people who agreed to be contacted.</p>
+          <label class="check"><input id="antiBanEnabled" type="checkbox" checked> Anti-ban behaviour ON</label>
+          <div class="grid2"><label>Delay between messages — min (seconds)<input id="antiBanMinDelay" type="number" value="8" min="1"></label><label>Delay between messages — max (seconds)<input id="antiBanMaxDelay" type="number" value="25" min="1"></label></div>
+          <div class="grid2"><label>Messages per batch<input id="antiBanBatchSize" type="number" value="10" min="1"></label><label>Daily limit per account (0 = unlimited)<input id="antiBanDailyLimit" type="number" value="0" min="0"></label></div>
+          <div class="grid2"><label>Break after each batch — min (seconds)<input id="antiBanBreakMin" type="number" value="300" min="0"></label><label>Break after each batch — max (seconds)<input id="antiBanBreakMax" type="number" value="900" min="0"></label></div>
+          <label class="check"><input id="antiBanTyping" type="checkbox" checked> Typing simulation (show "typing..." before sending)</label>
+          <label class="check"><input id="antiBanVariation" type="checkbox" checked> Message variation — expand {A|B} differently for each person</label>
+          <label class="check"><input id="antiBanRotateFp" type="checkbox"> Rotate browser fingerprint on reconnect (new device look each reconnect)</label>
+          <p class="muted">Proxy rotation already happens on reconnect when more than one enabled residential proxy exists — a live send cannot change its IP mid-run without dropping the WhatsApp session. Assign a different proxy per account in WhatsApp Accounts.</p>
+          <button id="saveAntiBanBtn" class="full-btn">Save Anti-Ban Settings</button>
         </section>
 
         <section id="autoReplyPanel" class="card panel"><h2>Auto Reply (Bot)</h2>

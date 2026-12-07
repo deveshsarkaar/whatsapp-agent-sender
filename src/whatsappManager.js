@@ -5,7 +5,8 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const { DATA_DIR, readJson, writeJson, appendLog } = require('./store');
 const { normalizePhone } = require('./phone');
 const { pickProxy, rotateProxy, buildProxyClientOptions, proxyLabel } = require('./proxies');
-const { getOrCreateFingerprint, fingerprintLabel } = require('./fingerprints');
+const { getOrCreateFingerprint, rotateFingerprint, fingerprintLabel } = require('./fingerprints');
+const { getAntiBan } = require('./antiBan');
 
 const CONNECTED_STATUSES = new Set(['ready', 'authenticated']);
 
@@ -366,8 +367,13 @@ class WhatsAppManager {
     // Stable fingerprint for this profile: generated once, saved in
     // data/fingerprints.json, and reused on every start/reconnect so
     // WhatsApp does not see a new device each time. Its timezone/locale
-    // follow the proxy country when one is known.
-    const fingerprint = getOrCreateFingerprint(id, proxy?.country, options.randomFn);
+    // follow the proxy country when one is known. When the anti-ban
+    // setting "rotate fingerprint on reconnect" is on, a reconnect
+    // (options.rotateProxy) generates a fresh fingerprint instead.
+    const antiBan = getAntiBan(readJson('settings.json', {}));
+    const fingerprint = (options.rotateProxy && antiBan.rotateFingerprintOnReconnect)
+      ? rotateFingerprint(id, proxy?.country, options.randomFn)
+      : getOrCreateFingerprint(id, proxy?.country, options.randomFn);
     this.setProfileState(id, {
       status: 'starting',
       qrDataUrl: null,

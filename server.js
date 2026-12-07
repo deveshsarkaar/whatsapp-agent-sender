@@ -8,6 +8,7 @@ const { parseCommand } = require('./src/commandParser');
 const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/proxies');
 const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays } = require('./src/groupTools');
 const { readJson, writeJson, appendLog } = require('./src/store');
+const { getAntiBan, normalizeAntiBan } = require('./src/antiBan');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -32,7 +33,14 @@ function activeProfileId(req) {
 // dump / Raw Status view never leaks them.
 function publicSettings() {
   const settings = readJson('settings.json', {});
-  return { ...settings, proxies: sanitizeProxies(settings.proxies) };
+  return { ...settings, antiBan: getAntiBan(settings), proxies: sanitizeProxies(settings.proxies) };
+}
+
+// Messages sent today by one profile, from the log (used for the
+// anti-ban daily limit; 0 = unlimited, so this is only a counter).
+function sentTodayCount(profileId) {
+  const today = new Date().toISOString().slice(0, 10);
+  return readJson('logs.json', []).filter((l) => l.type === 'send' && l.status === 'sent' && l.profileId === profileId && String(l.at || '').slice(0, 10) === today).length;
 }
 
 function readProxies() {
@@ -47,7 +55,7 @@ function writeProxies(proxies) {
   return proxies;
 }
 
-async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 4000, randomDelayMs = 0, maxRecipients = 50 }) {
+async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride }) {
   if (!profileId) throw new Error('Profile required');
   if (!message) throw new Error('Message required');
   const recipients = [
@@ -55,8 +63,9 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun
     ...numbers.map((number) => ({ type: 'number', id: number, label: number }))
   ];
   if (!recipients.length) throw new Error('No recipients selected');
+  const antiBan = antiBanOverride ? normalizeAntiBan(antiBanOverride) : getAntiBan(readJson('settings.json', {}));
   const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
-  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients });
+  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId) });
 }
 
 function startSchedule(schedule) {
@@ -98,7 +107,7 @@ async function runAddBatch(job) {
   if (!job.enabled || !job.remaining?.length) return;
   const batch = job.remaining.slice(0, job.batchSize);
   try {
-    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs, batchDelayMs: job.batchDelayMs, inviteOnFail: job.inviteOnFail !== false });
+    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs, batchDelayMs: job.batchDelayMs, inviteOnFail: job.inviteOnFail !== false, antiBan: getAntiBan(readJson('settings.json', {})) });
     const processed = new Set(results.map((r) => r.number));
     job.remaining = job.remaining.filter((number) => !processed.has(number));
     job.results = [...(job.results || []), ...results].slice(-500);
@@ -183,6 +192,7 @@ app.post('/api/settings', (req, res) => {
   // the sanitised (password-stripped) proxy list must never overwrite
   // the stored passwords.
   const { proxies: _ignored, ...body } = req.body || {};
+  if (body.antiBan) body.antiBan = normalizeAntiBan(body.antiBan);
   const settings = { ...readJson('settings.json', {}), ...body, updatedAt: new Date().toISOString() };
   writeJson('settings.json', settings); res.json(settings);
 });
@@ -287,8 +297,21 @@ app.delete('/api/group-add-jobs/:id', (req, res) => {
 });
 
 app.post('/api/profiles', (req, res) => {
+  // No limit on the number of WhatsApp accounts/profiles.
   const profile = manager.createProfile(req.body.name, req.body.phone);
   res.json(profile);
+});
+
+// Full detail for one profile (Accounts page "View" button): status,
+// phone, proxy, fingerprint, sent-today/total counts, last seen.
+app.get('/api/profiles/:id', (req, res) => {
+  const data = manager.profiles();
+  const profile = (data.profiles || []).find((p) => p.id === req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+  const state = manager.getProfileState ? manager.getProfileState(req.params.id) : {};
+  const logs = readJson('logs.json', []);
+  const sentTotal = logs.filter((l) => l.type === 'send' && l.status === 'sent' && l.profileId === req.params.id).length;
+  res.json({ ...profile, ...state, sentToday: sentTodayCount(req.params.id), sentTotal, isActive: data.activeProfileId === req.params.id });
 });
 
 app.post('/api/active-profile', (req, res) => {
@@ -342,7 +365,8 @@ app.post('/api/send', async (req, res) => {
       dryRun: Boolean(req.body.dryRun),
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,
-      maxRecipients: req.body.maxRecipients
+      maxRecipients: req.body.maxRecipients,
+      antiBan: req.body.antiBan
     });
     res.json({ results });
   } catch (error) { res.status(400).json({ error: error.message }); }
@@ -431,7 +455,8 @@ app.post('/api/schedules', (req, res) => {
       dryRun: Boolean(req.body.dryRun),
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,
-      maxRecipients: req.body.maxRecipients
+      maxRecipients: req.body.maxRecipients,
+      antiBan: req.body.antiBan ? normalizeAntiBan(req.body.antiBan) : undefined
     },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
