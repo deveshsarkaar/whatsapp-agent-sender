@@ -28,36 +28,21 @@ p{margin:0}
 /* ---------- drawer ---------- */
 .drawer-overlay{position:fixed;inset:0;background:rgba(15,27,61,.45);z-index:35;opacity:0;visibility:hidden;transition:opacity .25s}
 .drawer-overlay.open{opacity:1;visibility:visible}
-.drawer{position:fixed;top:0;left:0;width:min(340px,86vw);height:100vh;height:100dvh;background:#f3f4fb;z-index:40;box-shadow:8px 0 30px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .25s ease;display:flex;flex-direction:column;border-radius:0 24px 24px 0;overflow:hidden}
+.drawer{position:fixed;top:0;left:0;width:min(340px,74vw);height:100vh;height:100dvh;background:#fff;z-index:40;box-shadow:8px 0 30px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .25s ease;display:flex;flex-direction:column;overflow:hidden}
 .drawer.open{transform:translateX(0)}
-.drawer-header{position:relative;flex:0 0 auto;margin:12px 12px 0;border-radius:20px;background:linear-gradient(135deg,#3b0a8a 0%,#6d28e8 55%,#9333ea 100%);color:#fff;padding:20px 16px 18px;overflow:hidden}
-.drawer-wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:56px;pointer-events:none}
-.drawer-close{position:absolute;top:12px;right:12px;z-index:2;width:38px;height:38px;min-height:38px;border-radius:50%;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.5);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;padding:0}
+.drawer-close{position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;min-height:34px;border:0;background:transparent;color:#0f1b3d;font-size:30px;line-height:1;display:grid;place-items:center;padding:0}
+.drawer-header{flex:0 0 auto;margin:44px 16px 0;border-radius:22px;background:linear-gradient(135deg,#3b0a8a 0%,#6d28e8 55%,#9333ea 100%);color:#fff;padding:16px 18px;overflow:hidden}
 .drawer-user-row{position:relative;z-index:1;display:flex;gap:14px;align-items:center}
-.drawer-avatar{width:64px;height:64px;border-radius:50%;background:#fff;color:#1e1b4b;display:grid;place-items:center;font-size:25px;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.drawer-avatar{width:56px;height:56px;border-radius:50%;background:#fff;color:#4c1d95;display:grid;place-items:center;font-size:23px;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .drawer-user-meta{min-width:0;flex:1}
-.drawer-user-name{font-size:20px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.drawer-user-name{font-size:20px;font-weight:800;color:#fff;display:block}
 .drawer-user-name b{font-size:20px}
-.pro-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.30);border:1.5px solid #fbbf24;color:#fbbf24;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap}
-.drawer-user-sub{display:block;color:rgba(255,255,255,.92);font-size:15px;margin-top:4px}
-.drawer-conn{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;margin-top:13px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:700}
-.drawer-conn .status-dot{background:#22c55e}
-.drawer-conn.off .status-dot{background:#f59e0b}
-.drawer-menu{flex:1;overflow-y:auto;background:#fff;border:1px solid #eceef6;border-radius:18px;margin:14px 12px 0;padding:4px 0;box-shadow:0 2px 10px rgba(16,24,64,.04)}
-.drawer-item{position:relative;display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;color:#0f1b3d;border:0;border-bottom:1px solid #eef0f7;padding:13px 14px 13px 16px;font-weight:600;min-height:64px}
+.drawer-user-sub{display:block;color:rgba(255,255,255,.92);font-size:14px;margin-top:4px;white-space:nowrap}
+.drawer-menu{flex:1;overflow-y:auto;background:#fff;margin-top:10px;padding-bottom:16px}
+.drawer-item{display:block;width:100%;text-align:left;background:#fff;color:#0f1b3d;border:0;border-bottom:1px solid #eceef4;padding:15px 24px;font-size:19px;font-weight:600}
 .drawer-item:last-child{border-bottom:0}
-.drawer-item.active{background:#f1edfd}
-.drawer-item.active::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#4f2ee8,#7c3aed)}
-.drawer-icon{width:44px;height:44px;border-radius:12px;background:#efeafd;color:#7c3aed;display:grid;place-items:center;flex:0 0 auto}
-.drawer-item.active .drawer-icon{background:linear-gradient(135deg,#4f2ee8,#7c3aed);color:#fff}
-.drawer-item.active .drawer-icon svg{fill:#fff}
-.drawer-text{flex:1;min-width:0}
-.drawer-text b{display:block;font-size:16px;color:#0f1b3d}
-.drawer-text small{display:block;color:#6b7280;font-size:12px;margin-top:2px;line-height:1.35}
-.drawer-chevron{font-size:26px;color:#374151;line-height:1;flex:0 0 auto}
-.drawer-footer{flex:0 0 auto;display:flex;align-items:center;gap:10px;background:#efeafd;border-radius:14px;margin:12px;padding:13px 14px}
-.plan-crown{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#4f2ee8,#7c3aed);display:grid;place-items:center;flex:0 0 auto}
-.drawer-footer b{font-size:16px;color:#0f1b3d}
+.drawer-item.active{font-weight:700}
+.drawer-logout{color:#dc2626}
 
 /* ---------- main / pages ---------- */
 main{padding:0 0 96px}
@@ -397,8 +382,6 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
 .plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .plan-action-btn{justify-content:center;white-space:nowrap;padding:13px 8px;font-size:14px}
 .plan-outline-btn{background:#fff;border:1.5px solid #dfe3ef;color:#0f1b3d;border-radius:10px;font-size:13.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:13px 8px;white-space:nowrap}
-.pro-pill{cursor:pointer}
-.drawer-footer{cursor:pointer}
 .upgrade-minis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;position:relative;z-index:1;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:14px 8px 12px;margin-top:16px}
 .upgrade-mini{display:flex;flex-direction:column;align-items:center;gap:7px;color:#fff;font-size:11px;font-weight:600;line-height:1.3;text-align:center}
 .sample-note{margin:12px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.5}

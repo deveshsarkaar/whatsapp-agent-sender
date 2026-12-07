@@ -162,7 +162,7 @@ app.get('/api/version', (req, res) => {
 app.post('/api/templates', (req, res) => {
   const templates = readJson('templates.json', []);
   const template = { id: `template-${Date.now()}`, name: req.body.name || 'Template', message: req.body.message || '', createdAt: new Date().toISOString() };
-  if (!template.message) return res.status(400).json({ error: 'Template message dalo' });
+  if (!template.message) return res.status(400).json({ error: 'Enter a template message' });
   templates.push(template); writeJson('templates.json', templates); res.json(template);
 });
 app.delete('/api/templates/:id', (req, res) => {
@@ -254,7 +254,7 @@ app.post('/api/profiles/:id/proxy', (req, res) => {
 app.post('/api/auto-replies', (req, res) => {
   const rules = readJson('auto-replies.json', []);
   const rule = { id: `auto-${Date.now()}`, keyword: req.body.keyword || '', reply: req.body.reply || '', enabled: req.body.enabled !== false };
-  if (!rule.keyword || !rule.reply) return res.status(400).json({ error: 'Keyword aur reply dalo' });
+  if (!rule.keyword || !rule.reply) return res.status(400).json({ error: 'Enter a keyword and a reply' });
   rules.push(rule); writeJson('auto-replies.json', rules); res.json(rule);
 });
 app.post('/api/auto-replies/:id/toggle', (req, res) => {
@@ -269,7 +269,7 @@ app.delete('/api/auto-replies/:id', (req, res) => {
 app.post('/api/webhook/test', async (req, res) => {
   try {
     const url = new URL(req.body.url || readJson('settings.json', {}).webhookUrl || '');
-    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Webhook URL http/https hona chahiye');
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Webhook URL must start with http:// or https://');
     const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'test', at: new Date().toISOString(), source: 'whatsapp-agent-sender' }) });
     res.json({ ok: response.ok, status: response.status });
   } catch (error) { res.status(400).json({ error: error.message }); }
@@ -362,15 +362,15 @@ app.post('/api/contact-series/preview', (req, res) => {
 
 app.post('/api/group-add-jobs', async (req, res) => {
   try {
-    if (!req.body.consentConfirmed) throw new Error('Consent confirm karo: sirf unhi numbers ko add karo jinhone group join karne ki haan di hai');
+    if (!req.body.consentConfirmed) throw new Error('Confirm consent: only add numbers that have agreed to join the group');
     const groupId = req.body.groupId;
-    if (!groupId) throw new Error('Group select karo');
+    if (!groupId) throw new Error('Select a group');
     let numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
     if (req.body.seriesFrom && req.body.seriesTo) {
       const series = generateNumberSeries(req.body.seriesFrom, req.body.seriesTo, 5000);
       numbers = [...new Set([...numbers, ...series.numbers])];
     }
-    if (!numbers.length) throw new Error('Add karne ke numbers dalo ya series dalo');
+    if (!numbers.length) throw new Error('Enter numbers to add, or enter a series');
     const job = {
       id: `add-job-${Date.now()}`,
       enabled: true,

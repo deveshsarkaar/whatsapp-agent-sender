@@ -12,13 +12,13 @@ function parseInviteCode(input) {
 function generateNumberSeries(from, to, limit = 1000) {
   const start = normalizePhone(from);
   const end = normalizePhone(to);
-  if (!start || !end) throw new Error('Series ke start aur end number sahi dalo');
+  if (!start || !end) throw new Error('Enter valid series start and end numbers');
   const startDigits = start.replace('+', '');
   const endDigits = end.replace('+', '');
-  if (startDigits.length !== endDigits.length) throw new Error('Series start/end ki length same honi chahiye');
+  if (startDigits.length !== endDigits.length) throw new Error('Series start and end must have the same length');
   const a = BigInt(startDigits);
   const b = BigInt(endDigits);
-  if (b < a) throw new Error('Series end number start se chhota hai');
+  if (b < a) throw new Error('Series end number is smaller than the start number');
   const total = Number(b - a + 1n);
   const cappedLimit = Math.max(1, Math.min(Number(limit) || 1000, 5000));
   const numbers = [];
@@ -103,7 +103,7 @@ async function listTargets(manager, profileId, { ownOnly = false } = {}) {
 
 async function inspectGroupLink(manager, profileId, link) {
   const inviteCode = parseInviteCode(link);
-  if (!inviteCode) throw new Error('Valid WhatsApp group link dalo');
+  if (!inviteCode) throw new Error('Enter a valid WhatsApp group link');
   const client = await manager.ensureReady(profileId);
   const myWid = client.info?.wid?._serialized || manager.getProfileState(profileId).info?.wid || null;
   let inviteInfo = null;
@@ -127,13 +127,13 @@ async function inspectGroupLink(manager, profileId, link) {
     ...summary,
     ownGroup: Boolean(summary.isJoined && (summary.isAdmin || summary.isOwner)),
     note: summary.isJoined
-      ? (summary.isAdmin || summary.isOwner ? 'Ye group connected WhatsApp par hai aur aap admin/owner side par ho.' : 'Ye group connected WhatsApp par joined hai, lekin admin/owner confirm nahi hua.')
-      : 'Group link mila, lekin connected WhatsApp par joined/admin confirm nahi hua.'
+      ? (summary.isAdmin || summary.isOwner ? 'This group is on the connected WhatsApp and you are on the admin/owner side.' : 'This group is joined on the connected WhatsApp, but admin/owner status is not confirmed.')
+      : 'Group link found, but it is not joined on the connected WhatsApp and admin status is not confirmed.'
   };
 }
 
-// Group-add delays: har number ke beech ka delay 5 second se kam nahi ho sakta
-// (server par bhi enforce hota hai) — isse kam delay ban risk badhata hai.
+// Group-add delays: the delay between numbers cannot be less than 5 seconds
+// (also enforced on the server) — a smaller delay increases the ban risk.
 const MIN_ADD_DELAY_MS = 5000;
 const DEFAULT_ADD_DELAY_MS = 8000;
 const DEFAULT_BATCH_DELAY_MS = 60000;
@@ -148,11 +148,11 @@ function normalizeAddDelays(input = {}) {
   return { delayMs, batchDelayMs };
 }
 
-// Kam delay par ban-risk warning (UI me bhi yahi thresholds dikhte hain).
+// Ban-risk warning for small delays (the UI shows the same thresholds).
 function addDelayWarning(input = {}) {
   const { delayMs, batchDelayMs } = normalizeAddDelays(input);
-  if (delayMs < 8000) return 'Har number ke beech delay 8 second se kam hai — number ban hone ka risk badhega.';
-  if (batchDelayMs < 30000) return 'Batch ke baad ka pause 30 second se kam hai — number ban hone ka risk badhega.';
+  if (delayMs < 8000) return 'Delay between numbers is less than 8 seconds — the risk of the number being banned increases.';
+  if (batchDelayMs < 30000) return 'Pause after each batch is less than 30 seconds — the risk of the number being banned increases.';
   return null;
 }
 
@@ -162,7 +162,7 @@ function isFatalAddError(message) {
 
 function inviteMessageForGroup(groupName, inviteLink) {
   const name = groupName || 'is group';
-  return `Namaste! Aapko '${name}' group me add karne ki koshish ki thi, par aapki privacy setting ki wajah se add nahi ho paya. Join karne ke liye is link par click karein: ${inviteLink}`;
+  return `Hello! We tried to add you to the '${name}' group, but your privacy settings did not allow it. Click this link to join: ${inviteLink}`;
 }
 
 async function resolveGroupInviteLink(chat) {
@@ -175,14 +175,14 @@ async function resolveGroupInviteLink(chat) {
 }
 
 // addParticipants ke result se ek number ka outcome nikalo.
-// whatsapp-web.js kabhi throw karta hai, kabhi per-participant status array deta hai.
+// whatsapp-web.js sometimes throws, sometimes returns a per-participant status array.
 function classifyAddResult(result) {
   if (Array.isArray(result) && result.length) {
     const bad = result.find((entry) => {
       const status = Number(entry?.status ?? entry?.code ?? 200);
       return Number.isFinite(status) && status !== 200 && status !== 201;
     });
-    if (bad) return { ok: false, reason: `Add nahi hua (status ${bad.status ?? bad.code})` };
+    if (bad) return { ok: false, reason: `Could not add (status ${bad.status ?? bad.code})` };
     return { ok: true };
   }
   return { ok: true };
@@ -199,8 +199,8 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, option
   if (!chat || !chat.isGroup) throw new Error('Group not found');
   const myWid = client.info?.wid?._serialized || null;
   const summary = summarizeGroup(chat, myWid);
-  if (!summary.isAdmin && !summary.isOwner) throw new Error('Is group me add karne ke liye connected WhatsApp admin/owner hona chahiye');
-  if (typeof chat.addParticipants !== 'function') throw new Error('addParticipants is whatsapp-web.js version me available nahi hai');
+  if (!summary.isAdmin && !summary.isOwner) throw new Error('The connected WhatsApp must be an admin/owner of this group to add members');
+  if (typeof chat.addParticipants !== 'function') throw new Error('addParticipants is not available in this whatsapp-web.js version');
   const existing = new Set((chat.participants || []).map((p) => participantId(p)));
   const results = [];
   let inviteLink = null;
@@ -215,11 +215,11 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, option
         inviteLinkTried = true;
         inviteLink = await resolveGroupInviteLink(chat);
       }
-      if (!inviteLink) return { number, status: 'failed', reason: `${reason}; group invite link nahi mila` };
+      if (!inviteLink) return { number, status: 'failed', reason: `${reason}; group invite link not found` };
       await client.sendMessage(chatId, inviteMessageForGroup(summary.name, inviteLink));
       return { number, status: 'invited', reason, inviteLink };
     } catch (inviteError) {
-      return { number, status: 'failed', reason: `${reason}; invite bhi nahi bheja: ${inviteError.message}` };
+      return { number, status: 'failed', reason: `${reason}; invite was not sent either: ${inviteError.message}` };
     }
   }
 
@@ -252,7 +252,7 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, option
     }
     if (delayMs > 0) await sleepFn(delayMs);
   }
-  // Batch ke baad ka extra pause — agle batch se pehle ka gap.
+  // Extra pause after a batch — the gap before the next batch.
   if (attempted && !fatalBreak && batchDelayMs > 0) await sleepFn(batchDelayMs);
   return { group: summary, results };
 }

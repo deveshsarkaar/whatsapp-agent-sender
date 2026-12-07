@@ -31,8 +31,8 @@ test('normalizeAddDelays clamps delay to 5s minimum and keeps 0 batch delay', ()
 });
 
 test('addDelayWarning flags low per-number and batch delays', () => {
-  assert.match(addDelayWarning({ delayMs: 5000 }), /ban hone ka risk/);
-  assert.match(addDelayWarning({ delayMs: 8000, batchDelayMs: 10000 }), /ban hone ka risk/);
+  assert.match(addDelayWarning({ delayMs: 5000 }), /risk of the number being banned/);
+  assert.match(addDelayWarning({ delayMs: 8000, batchDelayMs: 10000 }), /risk of the number being banned/);
   assert.equal(addDelayWarning({ delayMs: 8000, batchDelayMs: 60000 }), null);
 });
 
@@ -91,7 +91,7 @@ test('addParticipantsBatch reports failed when invite link cannot be fetched', a
   const { manager, sent, sleep } = makeAddSetup({ addBehavior: async () => { throw new Error('privacy: cannot add'); }, inviteCode: null });
   const { results } = await addParticipantsBatch(manager, 'p1', '123@g.us', ['+919876543210'], { delayMs: 5000, batchDelayMs: 0, sleep });
   assert.equal(results[0].status, 'failed');
-  assert.match(results[0].reason, /invite link nahi mila/);
+  assert.match(results[0].reason, /invite link not found/);
   assert.equal(sent.length, 0);
 });
 

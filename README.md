@@ -24,25 +24,25 @@ Open `http://localhost:3000`.
 - **Numbers:** paste numbers in the numbers box. Indian 10-digit numbers are normalized to `+91`.
 - **Excel/CSV:** upload `.xlsx`, `.xls`, or `.csv`; the app extracts and dedupes phone numbers from all cells and shows a preview count.
 - **Schedule:** set repeat minutes and click **Start schedule**. Once ON, it keeps running on its own at that interval without asking permission every run, including after the app/server restarts, until you press **Stop** for that schedule. Press **Start** in the schedule list to turn a stopped schedule back ON.
-- **Agent command:** type commands like `VIP aur Online Sallutions groups me ye message har 2 ghante bhejo: ...`; the app shows what it understood before you send.
+- **Agent command:** type commands like `Send this message to VIP and Online Sallutions groups every 2 hours: ...`; the app shows what it understood before you send.
 
-## Residential proxies (alag IP / location per account)
+## Residential proxies (a different IP / location per account)
 
-WhatsApp Web har linked session ko us IP se dekhta hai jahan se browser chalta hai. Agar saare accounts ek hi VPS IP se chalte hain, to WhatsApp/Meta ko ek hi device/IP se bahut saara kaam dikhta hai — isse block / logout ka risk badhta hai.
+WhatsApp Web sees each linked session from the IP where the browser runs. If all accounts run from the same VPS IP, WhatsApp/Meta sees a lot of activity from one device/IP — that increases the block / logout risk.
 
-- **App me koi proxy nahi milta.** Residential proxy ek paid third-party service hai (jaise Bright Data, Oxylabs, Smartproxy). Wahan se plan khareedo — wahan se host, port, username aur password milta hai.
-- Settings > **Residential Proxies** me proxy add karo (host, port, username, password, country jaise `IN`, city optional).
-- WhatsApp Accounts page par active account ko proxy assign karo, ya khali chhodo to har baar random enabled proxy use hoga.
-- Proxy agli baar connect ya reconnect par lagta hai. Reconnect par app dusre enabled proxy par rotate karta hai (jab ek se zyada hon).
-- Har profile start par user-agent bhi random hota hai, aur proxy ke country ke hisaab se timezone/locale set hota hai (jaise `IN` → Asia/Kolkata).
-- Proxy password `data/settings.json` me save hota hai aur kabhi log ya API response me nahi dikhta.
-- **Honest limit:** proxy risk kam karta hai, khatam nahi karta. WhatsApp phir bhi force logout, restriction ya ban kar sakta hai — khaas taur par bulk/identical messages par. Free proxy ya datacenter proxy se residential jaisa fayda mat expect karo.
+- **No proxy comes with the app.** A residential proxy is a paid third-party service (such as Bright Data, Oxylabs, Smartproxy). Buy a plan there — you get the host, port, username and password from them.
+- Add a proxy in Settings > **Residential Proxies** (host, port, username, password, country such as `IN`, city optional).
+- Assign a proxy to the active account on the WhatsApp Accounts page, or leave it empty to use a random enabled proxy each time.
+- A proxy applies on the next connect or reconnect. On reconnect, the app rotates to another enabled proxy (when more than one exists).
+- On every profile start the user-agent is also randomised, and the timezone/locale is set from the proxy country (e.g. `IN` → Asia/Kolkata).
+- The proxy password is saved in `data/settings.json` and never appears in logs or API responses.
+- **Honest limit:** a proxy lowers the risk, it does not remove it. WhatsApp can still force a logout, restriction or ban — especially for bulk/identical messages. Do not expect a free or datacenter proxy to give the same benefit as a residential one.
 
-## Browser fingerprint (har profile alag device jaisa dikhe)
+## Browser fingerprint (each profile looks like a different device)
 
-Har profile ke liye ek stable fingerprint banta hai aur `data/fingerprints.json` me save hota hai: user-agent (Chrome Windows/Mac list se), viewport size, platform, timezone aur locale. Profile start hote waqt wahi saved fingerprint use hota hai — har restart par naya random nahi banta, warna WhatsApp ko har baar naya device lagega. Accounts page par har profile ke neeche uska fingerprint label dikhta hai, taaki dekh sako har profile alag hai. Proxy country mile to fingerprint ki timezone/locale usi country se match karti hai.
+A stable fingerprint is created for each profile and saved in `data/fingerprints.json`: user-agent (from the Chrome Windows/Mac list), viewport size, platform, timezone and locale. The same saved fingerprint is used every time the profile starts — a new random one is not generated on each restart, otherwise WhatsApp would see a new device every time. Each profile shows its fingerprint label below it on the Accounts page, so you can see that every profile is different. If a proxy country is available, the fingerprint timezone/locale matches that country.
 
-**Honest limit:** ye browser fingerprint randomisation hai, WhatsApp ka asli device ID / phone hardware ID nahi badalta — phone-side device identity wahi rehti hai, ye sirf Web session ko alag dikhata hai.
+**Honest limit:** this is browser fingerprint randomisation, it does not change WhatsApp's real device ID / phone hardware ID — the phone-side device identity stays the same, it only makes the Web session look different.
 
 ## Safety
 
@@ -63,7 +63,7 @@ Live WhatsApp sending is not tested by the unit tests; connect a test profile ma
 
 ## Group link and slow add schedule
 
-- Paste a WhatsApp group link in **Group link / Add numbers** and click **Group check karo**. The app reports whether that group is joined on the connected WhatsApp profile and whether the profile is admin/owner.
+- Paste a WhatsApp group link in **Group link / Add numbers** and click **Check Group Link**. The app reports whether that group is joined on the connected WhatsApp profile and whether the profile is admin/owner.
 - Add numbers from the Numbers/Excel box or from a number series (start number to end number). Preview the series before starting.
 - Slow add schedule requires the consent checkbox. It adds only a small batch at a time (max 10 per batch), waits between numbers, and repeats after the chosen interval until the list finishes or you press Stop. It runs only when the connected WhatsApp profile is admin/owner of that group.
 - Delays are configurable per job: delay between numbers (default 8s, server minimum 5s) and pause after each batch (default 60s). Setting either below 8s / 30s shows a ban-risk warning in the UI; low delays do not make adding safer, they increase the restriction risk.

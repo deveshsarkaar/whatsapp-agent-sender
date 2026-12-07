@@ -51,11 +51,11 @@ function parseCommand(text) {
     intervalMinutes,
     message,
     understood: [
-      action !== 'unknown' ? `Action: ${action}` : 'Action clear nahi hai',
+      action !== 'unknown' ? `Action: ${action}` : 'Action is not clear',
       groupKeywords.length ? `Groups: ${groupKeywords.join(', ')}` : '',
       numbers.length ? `Numbers: ${numbers.join(', ')}` : '',
-      intervalMinutes ? `Repeat: har ${intervalMinutes} minute` : '',
-      message ? 'Message command se mila' : 'Message alag se message box me likhna hoga'
+      intervalMinutes ? `Repeat: every ${intervalMinutes} minutes` : '',
+      message ? 'Message found in the command' : 'Message must be written separately in the message box'
     ].filter(Boolean).join(' | ')
   };
 }

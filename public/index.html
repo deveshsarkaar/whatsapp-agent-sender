@@ -24,36 +24,32 @@
 
     <div id="drawerOverlay" class="drawer-overlay"></div>
     <aside id="drawer" class="drawer" aria-label="Menu">
+      <button id="drawerClose" class="drawer-close" aria-label="Close menu">&times;</button>
       <div class="drawer-header">
-        <svg class="drawer-wave" viewBox="0 0 320 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34 C 70 6 150 58 320 18 L320 60 L0 60 Z" fill="rgba(255,255,255,.10)"/><path d="M0 44 C 90 20 180 60 320 34 L320 60 L0 60 Z" fill="rgba(255,255,255,.08)"/></svg>
-        <button id="drawerClose" class="drawer-close" aria-label="Close menu">&times;</button>
         <div class="drawer-user-row">
           <span id="drawerUserInitials" class="drawer-avatar">WA</span>
           <div class="drawer-user-meta">
-            <span class="drawer-user-name"><b id="drawerUserName">My Account</b><span id="drawerPlanPill" class="pro-pill" role="button" tabindex="0"><svg viewBox="0 0 24 24" width="13" height="13" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg>Pro Plan</span></span>
+            <span class="drawer-user-name"><b id="drawerUserName">My Account</b></span>
             <span class="drawer-user-sub">WhatsApp Agent Sender</span>
           </div>
         </div>
-        <span id="drawerConnPill" class="drawer-conn"><span class="status-dot"></span><span id="drawerConnText">Not Connected</span></span>
       </div>
       <nav class="drawer-menu">
-        <button class="drawer-item active" data-nav="dashboard"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="drawer-text"><b>Dashboard</b><small>Overview, stats and quick actions</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="sender"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><span class="drawer-text"><b>WhatsApp Sender</b><small>Connect and manage WhatsApp</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="campaigns"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="#7c3aed"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="drawer-text"><b>Campaigns</b><small>Create, manage and track campaigns</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="contacts"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span><span class="drawer-text"><b>Contacts</b><small>Manage groups, contacts and lists</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="logs"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="drawer-text"><b>Logs &amp; Reports</b><small>View message history and reports</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="settings" data-panel="templatesPanel"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="drawer-text"><b>Message Templates</b><small>Create and edit reusable templates</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="settings" data-panel="autoReplyPanel"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="currentColor" stroke="none"/></svg></span><span class="drawer-text"><b>Auto Reply (Bot)</b><small>Set auto replies for incoming messages</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="accounts"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="drawer-text"><b>WhatsApp Accounts</b><small>Manage multiple WhatsApp connections</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" data-nav="settings"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span><span class="drawer-text"><b>Settings</b><small>Configure sender and app preferences</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" id="helpBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span><span class="drawer-text"><b>Help &amp; Support</b><small>Get help, contact support and FAQs</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" id="docsBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="drawer-text"><b>Documentation</b><small>Guides, API docs and tutorials</small></span><span class="drawer-chevron">&rsaquo;</span></button>
-        <button class="drawer-item" id="checkUpdatesBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><span class="drawer-text"><b>Check for Updates</b><small>Get the latest features and improvements</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item active" data-nav="dashboard">Dashboard</button>
+        <button class="drawer-item" data-nav="sender">WhatsApp Sender</button>
+        <button class="drawer-item" data-nav="campaigns">Campaigns</button>
+        <button class="drawer-item" data-nav="contacts">Contacts</button>
+        <button class="drawer-item" data-nav="logs">Logs &amp; Reports</button>
+        <button class="drawer-item" data-nav="settings" data-panel="templatesPanel">Message Templates</button>
+        <button class="drawer-item" data-nav="settings" data-panel="autoReplyPanel">Auto Reply (Bot)</button>
+        <button class="drawer-item" data-nav="accounts">WhatsApp Accounts</button>
+        <button class="drawer-item" data-nav="settings">Settings</button>
+        <button class="drawer-item" id="drawerPlanBtn">Pro Plan</button>
+        <button class="drawer-item" id="helpBtn">Help &amp; Support</button>
+        <button class="drawer-item" id="docsBtn">Documentation</button>
+        <button class="drawer-item" id="checkUpdatesBtn">Check for Updates</button>
+        <button class="drawer-item drawer-logout" id="drawerLogoutBtn">Logout</button>
       </nav>
-      <div id="drawerPlanFooter" class="drawer-footer" role="button" tabindex="0">
-        <span class="plan-crown"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
-        <b>Pro Plan</b>
-      </div>
     </aside>
 
     <main>
@@ -183,8 +179,8 @@
         <div class="wiz-panel active" data-panel="1">
           <section class="card">
             <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><h3>Campaign Details</h3></div>
-            <label class="field-label">Campaign Name <span class="req">*</span><input id="campName" type="text" autocomplete="off" placeholder="Campaign name likho"></label>
-            <label class="field-label">Description (Optional)<textarea id="campDesc" rows="3" placeholder="Campaign ke baare me likho"></textarea></label>
+            <label class="field-label">Campaign Name <span class="req">*</span><input id="campName" type="text" autocomplete="off" placeholder="Enter campaign name"></label>
+            <label class="field-label">Description (Optional)<textarea id="campDesc" rows="3" placeholder="Write about this campaign"></textarea></label>
           </section>
 
           <section class="card">
@@ -199,7 +195,7 @@
               <select id="wizVarSelect" class="var-select" aria-label="Insert Variable"><option value="">Insert Variable</option><option value="{{Name}}">{{Name}}</option><option value="{{Phone}}">{{Phone}}</option><option value="{{City}}">{{City}}</option></select>
             </div>
             <div class="msg-wrap">
-              <textarea id="campMessage" rows="6" maxlength="5000" placeholder="Hi {{Name}},&#10;Apna WhatsApp message yahan likho..."></textarea>
+              <textarea id="campMessage" rows="6" maxlength="5000" placeholder="Hi {{Name}},&#10;Type your WhatsApp message here..."></textarea>
               <span id="campCharCount" class="char-count">0 / 5000</span>
             </div>
             <div class="attach-row">
@@ -219,7 +215,7 @@
               <label class="field-label">Random Delay (sec)<input id="campRandomDelay" type="number" value="10" min="0"></label>
               <label class="field-label">Max Recipients<input id="campMaxRecipients" type="number" value="50" min="1"></label>
             </div>
-            <label class="check wiz-dry"><input id="campDryRun" type="checkbox"> Dry Run (Test Mode) <span class="info-dot" title="Dry run me message asal me send nahi hota, sirf test hota hai.">i</span></label>
+            <label class="check wiz-dry"><input id="campDryRun" type="checkbox"> Dry Run (Test Mode) <span class="info-dot" title="In dry run, the message is not actually sent — it is only a test.">i</span></label>
           </section>
 
           <div class="wiz-nav"><button id="campNext1" class="btn-purple wiz-next">Next: Select Recipients &rarr;</button></div>
@@ -227,17 +223,17 @@
 
         <div class="wiz-panel" data-panel="2">
           <section class="card">
-            <div class="card-head"><span class="card-head-icon icon-blue"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/></svg></span><div><h3>Select Recipients</h3><p class="muted">Groups chuno ya numbers likho</p></div></div>
+            <div class="card-head"><span class="card-head-icon icon-blue"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/></svg></span><div><h3>Select Recipients</h3><p class="muted">Choose groups or enter numbers</p></div></div>
             <div id="wizGroups"></div>
-            <label class="field-label">Numbers (one per line ya comma se)<textarea id="wizNumbers" rows="4" placeholder="919876543210, 919123456789"></textarea></label>
-            <p class="muted">Contacts page se upload kiye numbers bhi yahan count honge.</p>
+            <label class="field-label">Numbers (one per line or comma-separated)<textarea id="wizNumbers" rows="4" placeholder="919876543210, 919123456789"></textarea></label>
+            <p class="muted">Numbers uploaded from the Contacts page will also count here.</p>
           </section>
           <div class="wiz-nav wiz-nav-split"><button id="wizBack1" class="light-btn">← Back</button><button id="campNext2" class="btn-purple wiz-next">Next: Schedule &rarr;</button></div>
         </div>
 
         <div class="wiz-panel" data-panel="3">
           <section class="card">
-            <div class="card-head"><span class="card-head-icon icon-orange"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><h3>Schedule</h3><p class="muted">Date/time khaali chhodo to campaign abhi se har interval par chalega</p></div></div>
+            <div class="card-head"><span class="card-head-icon icon-orange"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><h3>Schedule</h3><p class="muted">Leave date/time empty to run the campaign from now, at every interval</p></div></div>
             <div class="grid2"><label class="field-label">Select Date<input id="wizDate" type="date"></label><label class="field-label">Select Time<input id="wizTime" type="time"></label></div>
             <label class="field-label">Repeat minutes<input id="wizInterval" type="number" value="120" min="1"></label>
           </section>
@@ -307,7 +303,7 @@
         <section class="card">
           <div class="step-head"><span class="step">1</span><div><h2>Connect WhatsApp</h2><p>Scan the QR code or enter your WhatsApp number to connect securely</p></div></div>
           <div class="two-btns"><button type="button" id="startProfile">Scan QR Code</button><button type="button" id="pairingCode" class="light-btn">Use Phone Number</button></div>
-          <div class="qr-box"><div class="qr-icon">▦</div><h3>Scan WhatsApp QR Code</h3><p>Open WhatsApp on your phone → Tap Linked Devices → Scan this QR Code. Agar ye app usi phone par khula hai, to QR dusre device se scan karo ya “Use Phone Number” wala pairing code use karo.</p><div id="connectBox"></div></div>
+          <div class="qr-box"><div class="qr-icon">▦</div><h3>Scan WhatsApp QR Code</h3><p>Open WhatsApp on your phone → Tap Linked Devices → Scan this QR Code. If this app is open on the same phone, scan the QR from another device or use the pairing code under “Use Phone Number”.</p><div id="connectBox"></div></div>
         </section>
 
         <section class="card">
@@ -325,13 +321,13 @@
             <button id="choiceContacts" class="choice">Contacts<br><small>Multiple numbers</small></button>
             <button id="choiceUpload" class="choice">Import<br><small>Excel / CSV</small></button>
           </div>
-          <p class="muted" id="recipientSummary">Recipients Contacts page se select karo.</p>
+          <p class="muted" id="recipientSummary">Select recipients from the Contacts page.</p>
         </section>
 
         <section class="card">
           <div class="step-head"><span class="step">4</span><div><h2>Schedule Message (Optional)</h2><p>Set date, time and repeat interval</p></div><span class="toggle-on">ON</span></div>
           <div class="grid2"><label>Select Date<input id="scheduleDate" type="date"></label><label>Select Time<input id="scheduleTime" type="time"></label></div>
-          <div class="row"><label>Repeat minutes<input id="intervalMinutes" type="number" value="120"></label><button id="startSchedule">Schedule ON karo</button></div>
+          <div class="row"><label>Repeat minutes<input id="intervalMinutes" type="number" value="120"></label><button id="startSchedule">Turn Schedule ON</button></div>
         </section>
         <div class="two-btns"><button id="senderSaveTemplate" class="light-btn">Save as Template</button><button id="sendNow" class="start-sending">➤ Send Now</button></div>
       </div>
@@ -366,7 +362,7 @@
         <button id="rowYourGroups" class="list-row"><span class="list-row-icon icon-purple"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span><span class="list-row-text"><b>Your Groups</b><small>Manage and organize your WhatsApp groups</small></span><span class="list-row-chevron">&rsaquo;</span></button>
 
         <div id="contact-groups" class="contact-tab active">
-          <div class="two-btns contact-load-btns"><button id="loadTargets">Mere group/community/channel</button><button id="loadGroups" class="light-btn">Saare groups</button></div>
+          <div class="two-btns contact-load-btns"><button id="loadTargets">My groups / communities / channels</button><button id="loadGroups" class="light-btn">All groups</button></div>
           <div id="targets"></div><div id="groups"></div>
           <div id="contactsEmpty" class="card contacts-empty">
             <div class="empty-state">
@@ -378,11 +374,11 @@
           </div>
         </div>
         <div id="contact-saved" class="contact-tab">
-          <div class="row"><input id="savedListName" placeholder="List name"><button id="saveListBtn">Current selection save karo</button></div>
+          <div class="row"><input id="savedListName" placeholder="List name"><button id="saveListBtn">Save Current Selection</button></div>
           <div id="savedLists"></div>
         </div>
         <div id="contact-all" class="contact-tab">
-          <textarea id="numbersText" rows="4" placeholder="Numbers, one per line ya comma se"></textarea>
+          <textarea id="numbersText" rows="4" placeholder="Numbers, one per line or comma-separated"></textarea>
           <div class="row"><input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.txt"><button id="uploadNumbers">Upload file</button></div>
           <div id="numbersPreview"></div><div id="allContacts"></div>
         </div>
@@ -418,6 +414,7 @@
             <button data-log-filter="sent" class="filter">Sent</button>
             <button data-log-filter="failed" class="filter">Failed</button>
             <button data-log-filter="pending" class="filter">Pending</button>
+            <button data-log-filter="qr" class="filter">QR</button>
           </div>
         </div>
 
@@ -476,25 +473,25 @@
         </section>
 
         <section id="accountsPanel" class="card panel active"><h2>WhatsApp Accounts</h2>
-          <p class="muted">Accounts add/select karne ke liye WhatsApp Accounts page kholo.</p>
-          <button id="openAccountsPanel" class="full-btn">Accounts kholo</button>
-          <div class="row"><button id="logoutProfile" class="secondary">Active logout</button><button id="removeProfile" class="danger">Active remove</button></div>
+          <p class="muted">To add or select accounts, open the WhatsApp Accounts page.</p>
+          <button id="openAccountsPanel" class="full-btn">Open Accounts</button>
+          <div class="row"><button id="logoutProfile" class="secondary">Logout Active</button><button id="removeProfile" class="danger">Remove Active</button></div>
         </section>
 
         <section id="templatesPanel" class="card panel"><h2>Message Templates</h2>
           <input id="templateSearch" placeholder="Search templates...">
-          <div class="row"><input id="templateName" placeholder="Template name"><button id="saveTemplateBtn">Current message save karo</button></div>
+          <div class="row"><input id="templateName" placeholder="Template name"><button id="saveTemplateBtn">Save Current Message</button></div>
           <div id="templates"></div>
         </section>
 
         <section id="sendingPanel" class="card panel"><h2>Sending Settings</h2>
           <div class="grid2"><label>Sending Speed<select id="settingSpeed"><option>30 messages / min</option><option>Slow safe</option></select></label><label>Retry on Failure<select id="settingRetry"><option>3 attempts</option><option>1 attempt</option></select></label><label>After Sending<select id="settingAfter"><option>Do nothing</option><option>Save log</option></select></label><label>Number Order<select id="settingOrder"><option>Random</option><option>Same order</option></select></label></div>
-          <button id="saveSettingsBtn" class="full-btn">Settings save karo</button>
+          <button id="saveSettingsBtn" class="full-btn">Save Settings</button>
         </section>
 
         <section id="autoReplyPanel" class="card panel"><h2>Auto Reply (Bot)</h2>
-          <div class="row"><button id="autoBotToggle">Bot Active: ON</button><button id="autoWelcomeBtn" class="light-btn">Welcome rule add karo</button></div>
-          <div class="row"><input id="autoKeyword" placeholder="Keyword, jaise price"><input id="autoReplyText" placeholder="Reply message"><button id="saveAutoReplyBtn">Rule add karo</button></div>
+          <div class="row"><button id="autoBotToggle">Bot Active: ON</button><button id="autoWelcomeBtn" class="light-btn">Add Welcome Rule</button></div>
+          <div class="row"><input id="autoKeyword" placeholder="Keyword, e.g. price"><input id="autoReplyText" placeholder="Reply message"><button id="saveAutoReplyBtn">Add Rule</button></div>
           <div id="autoReplies"></div>
         </section>
 
@@ -504,35 +501,35 @@
         </section>
 
         <section id="proxiesPanel" class="card panel"><h2>Residential Proxies</h2>
-          <p class="muted">Residential proxy ek paid service hai — Bright Data, Oxylabs ya Smartproxy se khareedna padta hai. App ke saath koi proxy nahi milta. Proxy add karo, phir account ko assign karo; agli baar connect ya reconnect par WhatsApp ko wahi IP/location dikhega. Isse block ka risk kam hota hai, khatam nahi hota.</p>
-          <div class="grid2"><input id="proxyHost" placeholder="Host, jaise brd.superproxy.io" autocomplete="off"><input id="proxyPort" type="number" placeholder="Port, jaise 22225"></div>
+          <p class="muted">A residential proxy is a paid service — buy it from Bright Data, Oxylabs or Smartproxy. No proxy comes with the app. Add a proxy, then assign it to an account; on the next connect or reconnect, WhatsApp will see that IP/location. This lowers the risk of a block, it does not remove it.</p>
+          <div class="grid2"><input id="proxyHost" placeholder="Host, e.g. brd.superproxy.io" autocomplete="off"><input id="proxyPort" type="number" placeholder="Port, e.g. 22225"></div>
           <div class="grid2"><input id="proxyUser" placeholder="Username" autocomplete="off"><input id="proxyPass" type="password" placeholder="Password" autocomplete="off"></div>
-          <div class="grid2"><input id="proxyCountry" placeholder="Country, jaise IN / US" autocomplete="off"><input id="proxyCity" placeholder="City (optional)" autocomplete="off"></div>
-          <div class="row"><input id="proxyLabel" placeholder="Label (optional)" autocomplete="off"><button id="addProxyBtn">Proxy add karo</button></div>
+          <div class="grid2"><input id="proxyCountry" placeholder="Country, e.g. IN / US" autocomplete="off"><input id="proxyCity" placeholder="City (optional)" autocomplete="off"></div>
+          <div class="row"><input id="proxyLabel" placeholder="Label (optional)" autocomplete="off"><button id="addProxyBtn">Add Proxy</button></div>
           <div id="proxies"></div>
           <p id="proxyStatus" class="muted" role="status" aria-live="polite"></p>
         </section>
 
         <section id="dataPanel" class="card panel"><h2>Data &amp; Storage</h2>
-          <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export logs</a><button id="clearLogsBtn" class="danger">Logs clear karo</button></div>
-          <div class="row"><input id="groupLink" placeholder="WhatsApp group link paste karo"><button id="inspectGroupLink">Check Group Link</button></div>
+          <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export logs</a><button id="clearLogsBtn" class="danger">Clear Logs</button></div>
+          <div class="row"><input id="groupLink" placeholder="Paste WhatsApp group link"><button id="inspectGroupLink">Check Group Link</button></div>
           <pre id="groupLinkResult"></pre>
           <div class="row"><input id="addGroupId" placeholder="Group ID"></div>
           <div class="grid2"><input id="seriesFrom" placeholder="Series start number"><input id="seriesTo" placeholder="Series end number"></div>
           <button id="previewSeries" class="full-btn">Series preview</button><div id="seriesPreview"></div>
-          <div class="grid2"><label>Batch size<input id="addBatchSize" type="number" value="5"></label><label>Har kitne minute<input id="addIntervalMinutes" type="number" value="30"></label></div>
-          <div class="grid2"><label>Har number ke beech delay (second)<input id="addDelaySeconds" type="number" value="8" min="5"></label><label>Har batch ke baad pause (second)<input id="addBatchDelaySeconds" type="number" value="60" min="0"></label></div>
+          <div class="grid2"><label>Batch size<input id="addBatchSize" type="number" value="5"></label><label>Interval (minutes)<input id="addIntervalMinutes" type="number" value="30"></label></div>
+          <div class="grid2"><label>Delay between numbers (seconds)<input id="addDelaySeconds" type="number" value="8" min="5"></label><label>Pause after each batch (seconds)<input id="addBatchDelaySeconds" type="number" value="60" min="0"></label></div>
           <p id="addDelayWarning" style="color:#b45309"></p>
-          <label class="check"><input id="inviteOnFail" type="checkbox" checked> Add na ho to group invite bhejo (privacy wale number ko)</label>
-          <label class="check"><input id="consentConfirmed" type="checkbox"> In numbers ne join ki haan di hai</label>
-          <button id="startAddJob" class="full-btn">Slow add schedule ON karo</button>
+          <label class="check"><input id="inviteOnFail" type="checkbox" checked> Send a group invite if adding fails (for privacy-restricted numbers)</label>
+          <label class="check"><input id="consentConfirmed" type="checkbox"> These numbers have agreed to join</label>
+          <button id="startAddJob" class="full-btn">Turn Slow Add Schedule ON</button>
         </section>
 
         <section id="generalPanel" class="card panel"><h2>General Settings</h2>
           <div class="grid2"><label>App Name<input id="settingAppName" value="WhatsApp Agent Sender"></label><label>Language<select id="settingLanguage"><option>Hinglish</option><option>English</option></select></label><label>Theme<select id="settingTheme"><option>Blue</option><option>Green</option></select></label><label class="check"><input id="settingDeliveryReports" type="checkbox" checked> Enable Delivery Reports</label><label class="check"><input id="settingAutoClean" type="checkbox"> Auto Clean Old Logs</label></div>
-          <button id="saveGeneralBtn" class="full-btn">General settings save karo</button>
-          <textarea id="commandText" rows="3" placeholder="Agent command: VIP groups me ye message har 2 ghante bhejo: ..."></textarea>
-          <button id="parseCommand" class="full-btn">Command samjho</button><pre id="commandResult"></pre>
+          <button id="saveGeneralBtn" class="full-btn">Save General Settings</button>
+          <textarea id="commandText" rows="3" placeholder="Agent command: Send this message to VIP groups every 2 hours: ..."></textarea>
+          <button id="parseCommand" class="full-btn">Understand Command</button><pre id="commandResult"></pre>
         </section>
       </div>
 
@@ -590,7 +587,7 @@
             <span class="your-plan-text"><b>Pro Plan <span class="plan-active-pill">Active</span></b><small>Full access to all premium features</small></span>
             <span class="your-plan-right"><small>Billing</small><b>Self-hosted</b></span>
           </div>
-          <p class="muted plan-note">Plan aur billing is app me manage nahi hote — ye self-hosted app hai, koi subscription charge nahi hai.</p>
+          <p class="muted plan-note">Plans and billing are not managed in this app — it is a self-hosted app with no subscription charge.</p>
         </section>
 
         <section class="card">
@@ -628,7 +625,7 @@
           </div>
         </section>
 
-        <p class="sample-note">Sample prices — is app me abhi koi payment gateway ya billing connected nahi hai. Final price aur payment Devesh bhai confirm karenge; yahan se koi payment nahi liya jata, koi invoice ya expiry generate nahi hoti.</p>
+        <p class="sample-note">Sample prices — no payment gateway or billing is connected in this app yet. Devesh bhai will confirm the final price and payment; no payment is taken here, and no invoice or expiry is generated.</p>
 
         <div class="choose-head">
           <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#7c3aed"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>Choose Your Plan</h3>
@@ -644,7 +641,7 @@
 
         <section class="current-plan-row">
           <span class="plan-crown"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
-          <span class="current-plan-text"><b>Current Plan: Pro Plan <span class="plan-active-pill">Active</span></b><small>Billing: Self-hosted — is app me manage nahi hota</small></span>
+          <span class="current-plan-text"><b>Current Plan: Pro Plan <span class="plan-active-pill">Active</span></b><small>Billing: Self-hosted — not managed in this app</small></span>
           <button id="upgradeViewDetails" class="plan-outline-btn plan-details-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="#4f2ee8" stroke="none"/></svg>View Details</button>
         </section>
 
@@ -659,7 +656,7 @@
         </section>
 
         <button id="payNowBtn" class="pay-now-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="payNowText">Pay ₹2,499 Now</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
-        <p id="payNotice" class="pay-notice" hidden>Payment abhi is app me connected nahi hai — plan lene ke liye Devesh bhai se sampark karein. Koi payment nahi liya gaya hai.</p>
+        <p id="payNotice" class="pay-notice" hidden>Payment is not connected in this app yet — contact Devesh bhai to get a plan. No payment has been taken.</p>
 
         <div class="trust-row">
           <span><svg viewBox="0 0 24 24" width="17" height="17" fill="#22a35a"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5L16 9.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Instant Activation</span>

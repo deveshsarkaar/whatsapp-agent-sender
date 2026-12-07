@@ -83,12 +83,12 @@ function sanitizeProxies(proxies) {
 function validateProxyInput(body = {}) {
   const host = String(body.host || '').trim();
   const port = Number(body.port);
-  if (!host) throw new Error('Proxy host dalo');
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Proxy port 1-65535 ke beech dalo');
+  if (!host) throw new Error('Enter a proxy host');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Enter a proxy port between 1 and 65535');
   const username = String(body.username || '').trim();
   const password = String(body.password || '');
   if ((username && !password) || (!username && password)) {
-    throw new Error('Proxy username aur password dono dalo, ya dono khali rakho');
+    throw new Error('Enter both a proxy username and password, or leave both empty');
   }
   const country = String(body.country || '').trim().toUpperCase().slice(0, 2);
   const city = String(body.city || '').trim();
@@ -98,7 +98,7 @@ function validateProxyInput(body = {}) {
   // sellers need https://. Stored so buildProxyClientOptions can use it.
   const protocolRaw = String(body.protocol || 'http').trim().toLowerCase();
   const protocol = ['http', 'https', 'socks5'].includes(protocolRaw) ? protocolRaw : null;
-  if (!protocol) throw new Error('Proxy protocol HTTP, HTTPS ya SOCKS5 hona chahiye');
+  if (!protocol) throw new Error('Proxy protocol must be HTTP, HTTPS or SOCKS5');
   // Session type is provider-side behaviour, stored as metadata: sticky
   // keeps the same proxy IP for the profile (reconnect does not rotate
   // away from a sticky proxy); rotating allows the reconnect rotation.

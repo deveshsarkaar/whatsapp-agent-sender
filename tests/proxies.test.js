@@ -28,7 +28,7 @@ test('validateProxyInput normalises a proxy and rejects bad port / half credenti
   assert.throws(() => validateProxyInput({ host: 'x.example', port: 0 }), /port/i);
   assert.throws(() => validateProxyInput({ host: 'x.example', port: 70000 }), /port/i);
   assert.throws(() => validateProxyInput({ host: '', port: 1234 }), /host/i);
-  assert.throws(() => validateProxyInput({ host: 'x.example', port: 1234, username: 'u1' }), /username aur password/i);
+  assert.throws(() => validateProxyInput({ host: 'x.example', port: 1234, username: 'u1' }), /username and password/i);
 });
 
 test('sanitizeProxy strips the password and reports hasPassword', () => {

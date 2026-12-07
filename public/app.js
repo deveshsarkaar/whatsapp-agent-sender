@@ -85,6 +85,8 @@ function payload() {
 }
 function on(id, evt, fn) { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); }
 function showToast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 2600); }
+/* Any button whose API call fails used to die silently — surface it as a toast so a tap always gets visible feedback. */
+window.addEventListener('unhandledrejection', (e) => { const m = e.reason?.message || 'Something went wrong'; showToast(m); });
 let drawerPanel = null;
 function syncDrawerActive() {
   const currentPage = document.querySelector('.page.active')?.id?.replace('page-', '') || 'dashboard';
@@ -113,13 +115,6 @@ function renderDrawerUser() {
   if (nameEl) nameEl.textContent = name;
   const initEl = document.getElementById('drawerUserInitials');
   if (initEl) initEl.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'WA';
-  const pill = document.getElementById('drawerConnPill');
-  const txt = document.getElementById('drawerConnText');
-  if (pill && txt) {
-    const label = active ? connectionLabel(active) : 'Not Connected';
-    txt.textContent = label;
-    pill.classList.toggle('off', label !== 'Connected');
-  }
 }
 let infoReturnPage = 'dashboard';
 function showInfo(title, html) {
@@ -151,8 +146,8 @@ function campaignStatus(s) {
 }
 function renderCampaigns() {
   const profileName = (id) => state.profiles.find((p) => p.id === id)?.name || 'Account';
-  const schedules = (state.schedules || []).map((s) => ({ kind: 'schedule', id: s.id, name: s.id, account: profileName(s.payload?.profileId), recipients: (s.payload?.groupIds?.length || 0) + (s.payload?.numbers?.length || 0), status: campaignStatus(s), text: s.payload?.message || '', meta: `Har ${s.intervalMinutes} minute`, progress: s.enabled === false ? 100 : 49 }));
-  const jobs = (state.addJobs || []).map((j) => { const invited = (j.results || []).filter((r) => r.status === 'invited').length; return { kind: 'addjob', id: j.id, name: j.id, account: profileName(j.profileId), recipients: j.total || 0, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', text: `Group add: bache ${j.remaining?.length || 0}/${j.total || 0}${invited ? ` · invite bheje ${invited}` : ''}`, meta: `Har ${j.intervalMinutes} minute batch ${j.batchSize}`, progress: j.total ? Math.round(((j.total - (j.remaining?.length || 0)) / j.total) * 100) : 0 }; });
+  const schedules = (state.schedules || []).map((s) => ({ kind: 'schedule', id: s.id, name: s.id, account: profileName(s.payload?.profileId), recipients: (s.payload?.groupIds?.length || 0) + (s.payload?.numbers?.length || 0), status: campaignStatus(s), text: s.payload?.message || '', meta: `Every ${s.intervalMinutes} minutes`, progress: s.enabled === false ? 100 : 49 }));
+  const jobs = (state.addJobs || []).map((j) => { const invited = (j.results || []).filter((r) => r.status === 'invited').length; return { kind: 'addjob', id: j.id, name: j.id, account: profileName(j.profileId), recipients: j.total || 0, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', text: `Group add: ${j.remaining?.length || 0} of ${j.total || 0} remaining${invited ? ` · ${invited} invites sent` : ''}`, meta: `Every ${j.intervalMinutes} minutes, batch ${j.batchSize}`, progress: j.total ? Math.round(((j.total - (j.remaining?.length || 0)) / j.total) * 100) : 0 }; });
   const all = [...schedules, ...jobs].filter((c) => campaignFilter === 'all' || c.status === campaignFilter);
   const setCamp = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setCamp('campTotal', schedules.length + jobs.length);
@@ -160,8 +155,8 @@ function renderCampaigns() {
   setCamp('campScheduled', [...schedules, ...jobs].filter((c) => c.status === 'scheduled').length);
   setCamp('campCompleted', [...schedules, ...jobs].filter((c) => c.status === 'completed').length);
   document.getElementById('campaigns').innerHTML = `<div class="campaign-row head"><span>Campaign Name</span><span>Account</span><span>Recipients</span><span>Status</span><span>Progress</span><span>Actions</span></div>` + (all.map((c) => `<div class="campaign-row"><span><b>${c.name}</b><br><small>${String(c.text).slice(0, 60)}</small></span><span>${c.account}</span><span>${c.recipients}</span><span><span class="badge ${c.status}">${c.status}</span></span><span><span class="progress"><i style="width:${c.progress}%"></i></span>${c.progress}%</span><span>${c.status === 'running' ? `<button onclick="${c.kind === 'schedule' ? `stopSchedule('${c.id}')` : `stopAddJob('${c.id}')`}">Stop</button>` : `<button onclick="${c.kind === 'schedule' ? `startSchedule('${c.id}')` : `startAddJob('${c.id}')`}">Start</button>`} <button class="danger" onclick="${c.kind === 'schedule' ? `deleteSchedule('${c.id}')` : `deleteAddJob('${c.id}')`}">Delete</button></span></div>`).join('') || '<div class="empty-state"><span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/><path d="M12 2v3M8.5 2.8 9.5 5M15.5 2.8 14.5 5"/></svg></span><h3>No Campaigns Yet</h3><p>Create your first campaign to start sending WhatsApp messages to your contacts</p><button class="btn-purple" onclick="document.getElementById(\'createCampaign\').click()">+ Create New Campaign</button></div>');
-  document.getElementById('schedules').innerHTML = (state.schedules || []).map((s) => `<div>${s.id} — har ${s.intervalMinutes} minute — ${s.enabled === false ? 'OFF' : 'ON'} ${s.enabled === false ? `<button onclick="startSchedule('${s.id}')">Start</button>` : `<button onclick="stopSchedule('${s.id}')">Stop</button>`} <button class="danger" onclick="deleteSchedule('${s.id}')">Delete</button></div>`).join('');
-  document.getElementById('addJobs').innerHTML = (state.addJobs || []).map((j) => `<div>${j.id} — bache ${j.remaining?.length || 0}/${j.total || 0} — ${j.enabled ? 'ON' : 'OFF'} ${j.enabled ? `<button onclick="stopAddJob('${j.id}')">Stop</button>` : `<button onclick="startAddJob('${j.id}')">Start</button>`} <button class="danger" onclick="deleteAddJob('${j.id}')">Delete</button></div>`).join('');
+  document.getElementById('schedules').innerHTML = (state.schedules || []).map((s) => `<div>${s.id} — every ${s.intervalMinutes} minutes — ${s.enabled === false ? 'OFF' : 'ON'} ${s.enabled === false ? `<button onclick="startSchedule('${s.id}')">Start</button>` : `<button onclick="stopSchedule('${s.id}')">Stop</button>`} <button class="danger" onclick="deleteSchedule('${s.id}')">Delete</button></div>`).join('');
+  document.getElementById('addJobs').innerHTML = (state.addJobs || []).map((j) => `<div>${j.id} — ${j.remaining?.length || 0} of ${j.total || 0} remaining — ${j.enabled ? 'ON' : 'OFF'} ${j.enabled ? `<button onclick="stopAddJob('${j.id}')">Stop</button>` : `<button onclick="startAddJob('${j.id}')">Start</button>`} <button class="danger" onclick="deleteAddJob('${j.id}')">Delete</button></div>`).join('');
 }
 function flatLogs() {
   const out = [];
@@ -185,11 +180,12 @@ function renderLogs() {
   const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : 0;
   const q = (document.getElementById('logSearch')?.value || '').toLowerCase();
   let filtered = logs.filter((l) => new Date(l.at || 0).getTime() >= since);
-  filtered = filtered.filter((l) => logFilter === 'all' || (logFilter === 'sent' && (l.status === 'sent' || l.status === 'added_or_requested')) || (logFilter === 'failed' && l.status === 'failed') || (logFilter === 'pending' && !['sent', 'failed', 'added_or_requested'].includes(l.status)));
+  const isQrLog = (l) => String(l.type || '').toLowerCase().includes('qr') || String(l.label || '').toLowerCase().includes('qr');
+  filtered = filtered.filter((l) => logFilter === 'all' || (logFilter === 'sent' && (l.status === 'sent' || l.status === 'added_or_requested')) || (logFilter === 'failed' && l.status === 'failed') || (logFilter === 'pending' && !['sent', 'failed', 'added_or_requested'].includes(l.status)) || (logFilter === 'qr' && isQrLog(l)));
   if (q) filtered = filtered.filter((l) => `${l.label || ''} ${l.type || ''} ${l.reason || ''} ${l.at || ''}`.toLowerCase().includes(q));
   if (logTab === 'campaign') filtered = filtered.filter((l) => String(l.type || '').includes('schedule') || String(l.type || '').includes('send'));
   if (logTab === 'account') {
-    document.getElementById('logList').innerHTML = (state.profiles || []).map((p) => { const stats = profileStats(p.id); return `<div class="log-card"><b>${p.name}</b><br><small>Sent today ${stats.today} · Total ${stats.total}</small></div>`; }).join('') || '<div class="log-card">Account nahi hai</div>';
+    document.getElementById('logList').innerHTML = (state.profiles || []).map((p) => { const stats = profileStats(p.id); return `<div class="log-card"><b>${p.name}</b><br><small>Sent today ${stats.today} · Total ${stats.total}</small></div>`; }).join('') || '<div class="log-card">No account yet</div>';
     return;
   }
   const badgeFor = (l) => {
@@ -208,15 +204,31 @@ function renderLogs() {
     if (String(l.status || '').toLowerCase().includes('connect')) return { text: 'Connected', cls: 'green' };
     return { text: l.status || l.type || 'Pending', cls: 'amber' };
   };
-  document.getElementById('logList').innerHTML = filtered.slice().reverse().map((l) => { const b = badgeFor(l); const p = pillFor(l); return `<div class="log-row"><span class="log-badge ${b.cls}">${b.text}</span><span class="log-main"><b>${l.label || l.type || 'Log'}</b><small>${String(l.at || '').slice(0, 19)}${l.reason ? ` · ${l.reason}` : ''}</small></span><span class="log-pill ${p.cls}"><span class="dot"></span>${p.text}</span></div>`; }).join('') || '<div class="log-card">Log nahi hai</div>';
+  // QR events repeat every ~20s while a profile waits to be scanned — collapse
+  // them into one row (latest shown, with a count) so they do not flood the
+  // list. The QR filter shows every QR event. Raw data in logs.json is untouched.
+  const reversed = filtered.slice().reverse();
+  let display = reversed;
+  if (logFilter !== 'qr') {
+    const qrIdx = reversed.findIndex(isQrLog);
+    if (qrIdx !== -1) {
+      const qrLogs = reversed.filter(isQrLog);
+      const latest = qrLogs[0];
+      const collapsed = { ...latest, label: 'QR Session', reason: qrLogs.length > 1 ? `${qrLogs.length} QR codes generated \u2014 latest shown` : latest.reason };
+      display = reversed.filter((l) => !isQrLog(l));
+      const insertAt = reversed.slice(0, qrIdx).filter((l) => !isQrLog(l)).length;
+      display.splice(insertAt, 0, collapsed);
+    }
+  }
+  document.getElementById('logList').innerHTML = display.map((l) => { const b = badgeFor(l); const p = pillFor(l); return `<div class="log-row"><span class="log-badge ${b.cls}">${b.text}</span><span class="log-main"><b>${l.label || l.type || 'Log'}</b><small>${String(l.at || '').slice(0, 19)}${l.reason ? ` \u00b7 ${l.reason}` : ''}</small></span><span class="log-pill ${p.cls}"><span class="dot"></span>${p.text}</span></div>`; }).join('') || '<div class="log-card">No logs yet</div>';
 }
 function renderLists() {
-  document.getElementById('savedLists').innerHTML = (state.savedLists || []).map((l) => `<div class="list-card"><b>${l.name}</b><br><small>${l.groupIds?.length || 0} groups, ${l.numbers?.length || 0} numbers</small><div class="row"><button onclick="useSavedList('${l.id}')">Use karo</button><button class="danger" onclick="deleteSavedList('${l.id}')">Delete</button></div></div>`).join('') || 'Saved list nahi hai';
+  document.getElementById('savedLists').innerHTML = (state.savedLists || []).map((l) => `<div class="list-card"><b>${l.name}</b><br><small>${l.groupIds?.length || 0} groups, ${l.numbers?.length || 0} numbers</small><div class="row"><button onclick="useSavedList('${l.id}')">Use</button><button class="danger" onclick="deleteSavedList('${l.id}')">Delete</button></div></div>`).join('') || 'No saved lists yet';
   const nums = [...new Set([...uploadedNumbers, ...document.getElementById('numbersText').value.split(/\D+/).filter(Boolean), ...(state.savedLists || []).flatMap((l) => l.numbers || [])])];
-  document.getElementById('allContacts').innerHTML = nums.map((n) => `<div class="list-card">${n}</div>`).join('') || 'Contacts nahi hain';
+  document.getElementById('allContacts').innerHTML = nums.map((n) => `<div class="list-card">${n}</div>`).join('') || 'No contacts yet';
   const tq = (document.getElementById('templateSearch')?.value || '').toLowerCase();
-  document.getElementById('templates').innerHTML = (state.templates || []).filter((t) => `${t.name} ${t.message}`.toLowerCase().includes(tq)).map((t) => `<div class="list-card"><b>${t.name}</b><p>${String(t.message).slice(0, 120)}</p><div class="row"><button onclick="useTemplate('${t.id}')">Use karo</button><button class="danger" onclick="deleteTemplate('${t.id}')">Delete</button></div></div>`).join('') || 'Template nahi hai';
-  document.getElementById('autoReplies').innerHTML = (state.autoReplies || []).map((r) => `<div class="list-card"><b>${r.keyword}</b> → ${r.reply}<br><small>${r.enabled === false ? 'OFF' : 'ON'}</small><div class="row"><button onclick="toggleAutoReply('${r.id}')">${r.enabled === false ? 'ON karo' : 'OFF karo'}</button><button class="danger" onclick="deleteAutoReply('${r.id}')">Delete</button></div></div>`).join('') || 'Auto reply rule nahi hai';
+  document.getElementById('templates').innerHTML = (state.templates || []).filter((t) => `${t.name} ${t.message}`.toLowerCase().includes(tq)).map((t) => `<div class="list-card"><b>${t.name}</b><p>${String(t.message).slice(0, 120)}</p><div class="row"><button onclick="useTemplate('${t.id}')">Use</button><button class="danger" onclick="deleteTemplate('${t.id}')">Delete</button></div></div>`).join('') || 'No templates yet';
+  document.getElementById('autoReplies').innerHTML = (state.autoReplies || []).map((r) => `<div class="list-card"><b>${r.keyword}</b> → ${r.reply}<br><small>${r.enabled === false ? 'OFF' : 'ON'}</small><div class="row"><button onclick="toggleAutoReply('${r.id}')">${r.enabled === false ? 'Turn ON' : 'Turn OFF'}</button><button class="danger" onclick="deleteAutoReply('${r.id}')">Delete</button></div></div>`).join('') || 'No auto-reply rules yet';
   document.getElementById('recipientSummary').textContent = `${selectedGroups().length} groups/channels selected, ${uploadedNumbers.length} uploaded numbers`;
 }
 function renderProxies() {
@@ -227,7 +239,7 @@ function renderProxies() {
     const place = [p.country, p.city].filter(Boolean).join(' / ');
     const name = p.label || place || `${p.host}:${p.port}`;
     return `<div class="list-card"><b>${name}</b><br><small>${p.host}:${p.port}${place ? ` · ${place}` : ''}${p.protocol ? ` · ${(p.protocol || '').toUpperCase()}` : ''}${p.sessionType ? ` · ${p.sessionType}` : ''}${p.hasPassword ? ' · password saved' : ' · no password'}${p.enabled === false ? ' · OFF' : ''}</small><div class="row"><button class="danger" onclick="deleteProxy('${p.id}')">Delete</button></div></div>`;
-  }).join('') || 'Proxy nahi hai. Upar se add karo — proxy provider se khareeda hua host/port/username/password chahiye.';
+  }).join('') || 'No proxies yet. Add one above — you need the host, port, username and password from your proxy provider.';
   if (html !== lastProxiesHtml) {
     box.innerHTML = html;
     lastProxiesHtml = html;
@@ -249,11 +261,11 @@ async function addProxyFromForm() {
   const status = document.getElementById('proxyStatus');
   try {
     const proxy = await api('/api/proxies', { method: 'POST', body: JSON.stringify({ host: document.getElementById('proxyHost').value.trim(), port: Number(document.getElementById('proxyPort').value), username: document.getElementById('proxyUser').value.trim(), password: document.getElementById('proxyPass').value, country: document.getElementById('proxyCountry').value.trim(), city: document.getElementById('proxyCity').value.trim(), label: document.getElementById('proxyLabel').value.trim() }) });
-    if (status) status.textContent = 'Proxy add ho gaya. Ab account ko assign karo.';
+    if (status) status.textContent = 'Proxy added. Now assign it to an account.';
     await refresh();
     return proxy;
   } catch (error) {
-    if (status) status.textContent = `Proxy add nahi hua: ${error.message}`;
+    if (status) status.textContent = `Proxy could not be added: ${error.message}`;
     throw error;
   }
 }
@@ -404,10 +416,10 @@ function renderDashboard() {
   const mailIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>';
   const checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#22a35a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>';
   const barsIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2f7df6" stroke-width="2.4" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
-  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number connect nahi'}</small></span><span class="acct-pill ${isConnected(p) ? '' : 'off'}"><span class="dot"></span>${connectionLabel(p)}</span><span class="kebab">⋮</span></span><span class="acct-divider"></span><span class="acct-stats"><span>${mailIcon} Sent: <b>${stats.total}</b></span><span>${checkIcon} Delivered: <b>${stats.total}</b></span><span>${barsIcon} Success: <b>${deliveredPct}%</b></span></span></button>`; }).join('') || '<div class="campaign">Account nahi hai — neeche Add WhatsApp Account dabao.</div>';
+  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number not connected'}</small></span><span class="acct-pill ${isConnected(p) ? '' : 'off'}"><span class="dot"></span>${connectionLabel(p)}</span><span class="kebab">⋮</span></span><span class="acct-divider"></span><span class="acct-stats"><span>${mailIcon} Sent: <b>${stats.total}</b></span><span>${checkIcon} Delivered: <b>${stats.total}</b></span><span>${barsIcon} Success: <b>${deliveredPct}%</b></span></span></button>`; }).join('') || '<div class="campaign">No account yet — tap Add WhatsApp Account below.</div>';
   const active = profiles.find((p) => p.id === state.activeProfileId);
   const activeCardEl = document.getElementById('activeAccountCard');
-  if (activeCardEl) activeCardEl.innerHTML = active ? `<div class="account-row ${isConnected(active) ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${isConnected(active) ? 'running' : ''}">${connectionLabel(active)}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
+  if (activeCardEl) activeCardEl.innerHTML = active ? `<div class="account-row ${isConnected(active) ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${isConnected(active) ? 'running' : ''}">${connectionLabel(active)}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Add a WhatsApp account first</div>';
   const range = document.getElementById('overviewRange')?.value || 'today';
   const since = range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : new Date().setHours(0, 0, 0, 0);
   const logs = flatLogs().filter((l) => new Date(l.at || 0).getTime() >= since);
@@ -416,7 +428,7 @@ function renderDashboard() {
   document.getElementById('statDelivered').textContent = sent;
   document.getElementById('statPending').textContent = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
   document.getElementById('statFailed').textContent = logs.filter((l) => l.status === 'failed').length;
-  const campaigns = [...(state.schedules || []).map((s) => ({ name: s.id, status: campaignStatus(s), meta: `Har ${s.intervalMinutes} minute` })), ...(state.addJobs || []).map((j) => ({ name: j.id, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', meta: `Bache ${j.remaining?.length || 0}` }))];
+  const campaigns = [...(state.schedules || []).map((s) => ({ name: s.id, status: campaignStatus(s), meta: `Every ${s.intervalMinutes} minutes` })), ...(state.addJobs || []).map((j) => ({ name: j.id, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', meta: `${j.remaining?.length || 0} remaining` }))];
   document.getElementById('recentCampaigns').innerHTML = campaigns.slice(0, 3).map((c) => `<div class="campaign recent-campaign"><span class="thumb">${String(c.name).slice(0, 2).toUpperCase()}</span><div><span class="badge ${c.status}">${c.status}</span><b>${c.name}</b><br><small>${c.meta}</small><div class="progress"><i style="width:${c.status === 'completed' ? 100 : c.status === 'running' ? 60 : 20}%"></i></div></div></div>`).join('') || '<div class="empty-state"><span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/><path d="M12 2v3M8.5 2.8 9.5 5M15.5 2.8 14.5 5"/></svg></span><h3>No campaigns yet</h3><p>Create your first campaign to start sending messages</p><button class="btn-purple" onclick="document.getElementById(\'createCampaign\').click()">+ Create Campaign</button></div>';
   const failed = logs.filter((l) => l.status === 'failed').length;
   const pending = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
@@ -585,14 +597,21 @@ function handleNavClick(btn) {
 document.querySelectorAll('[data-nav]').forEach((btn) => btn.onclick = () => handleNavClick(btn));
 document.getElementById('menuBtn').onclick = openDrawer;
 document.getElementById('drawerClose').onclick = closeDrawer;
+document.getElementById('drawerLogoutBtn').onclick = async () => {
+  const active = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
+  if (!active) { showToast('No account is connected.'); return; }
+  if (!confirm(`Log out ${active.name}?`)) return;
+  closeDrawer();
+  await logoutProfileById(active.id);
+  showToast('Logged out.');
+};
 document.getElementById('drawerOverlay').onclick = closeDrawer;
-document.getElementById('drawerPlanPill').onclick = () => showPage('plan');
-document.getElementById('drawerPlanFooter').onclick = () => showPage('plan');
+document.getElementById('drawerPlanBtn').onclick = () => showPage('plan');
 document.getElementById('planBack').onclick = () => showPage('dashboard');
 document.getElementById('upgradeBack').onclick = () => showPage('plan');
 document.getElementById('extendPlanBtn').onclick = () => showPage('upgrade');
 document.getElementById('upgradeViewDetails').onclick = () => showPage('plan');
-document.getElementById('billingHistoryBtn').onclick = () => showToast('Billing history abhi is app me available nahi hai — ye self-hosted app hai, koi billing nahi hai.');
+document.getElementById('billingHistoryBtn').onclick = () => { showPage('plan'); showToast('Billing history is not available in this app — it is self-hosted, there is no billing.'); };
 let selectedPlanPrice = 2499;
 function updatePayButton() {
   const el = document.getElementById('payNowText');
@@ -613,19 +632,19 @@ document.getElementById('payNowBtn').onclick = () => {
   const notice = document.getElementById('payNotice');
   notice.hidden = false;
   notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  showToast('Payment abhi is app me connected nahi hai — plan lene ke liye Devesh bhai se sampark karein.');
+  showToast('Payment is not connected in this app yet — contact Devesh bhai to get a plan.');
 };
 api('/api/version').then((v) => { document.querySelectorAll('.plan-version').forEach((el) => { el.textContent = `v${v.version}`; }); }).catch(() => {});
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 document.getElementById('infoBack').onclick = () => showPage(infoReturnPage);
-document.getElementById('helpBtn').onclick = () => showInfo('Help & Support', `<p class="muted">WhatsApp connect karo, phir Contacts se group/number chuno, Sender se message bhejo ya schedule lagao.</p><div class="list-card"><b>1. Connect</b><p>WhatsApp Sender page par QR scan karo ya Number Code use karo.</p></div><div class="list-card"><b>2. Recipients chuno</b><p>Contacts page par groups sync karo ya numbers upload karo.</p></div><div class="list-card"><b>3. Message bhejo</b><p>Sender ya Campaigns se message bhejo; delay aur dry run Sending Settings me milenge.</p></div><div class="list-card"><b>Support</b><p>Bug ya feature request ke liye GitHub repo par issue kholo:<br><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
-document.getElementById('docsBtn').onclick = () => showInfo('Documentation', `<p class="muted">App ke main features — detail README me hai.</p><div class="list-card"><b>Connect WhatsApp</b><p>QR scan ya Number Code (Linked Devices &gt; Link with phone number).</p></div><div class="list-card"><b>Send</b><p>Single message, template message, ya campaign schedule.</p></div><div class="list-card"><b>Group link &amp; slow add</b><p>Group link paste karke check karo, phir slow add job se thode-thode karke add karo; privacy wale number ko invite link bhejta hai.</p></div><div class="list-card"><b>Residential proxies</b><p>Har account ko alag IP/location do — Settings &gt; Residential Proxies.</p></div><div class="list-card"><b>Browser fingerprint</b><p>Har profile alag device jaisa dikhta hai (user-agent, viewport, timezone).</p></div><div class="list-card"><b>Safety</b><p>Delay aur batch limit ban risk kam karte hain, khatam nahi karte. Sirf un numbers ko message/add karo jinki haan ho.</p></div>`);
+document.getElementById('helpBtn').onclick = () => showInfo('Help & Support', `<p class="muted">Connect WhatsApp, then pick groups or numbers from Contacts, and send a message from Sender or schedule it.</p><div class="list-card"><b>1. Connect</b><p>Scan the QR code on the WhatsApp Sender page or use a Number Code.</p></div><div class="list-card"><b>2. Choose recipients</b><p>Sync groups or upload numbers on the Contacts page.</p></div><div class="list-card"><b>3. Send a message</b><p>Send from Sender or Campaigns; delay and dry run are in Sending Settings.</p></div><div class="list-card"><b>Support</b><p>To report a bug or request a feature, open an issue on the GitHub repo:<br><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
+document.getElementById('docsBtn').onclick = () => showInfo('Documentation', `<p class="muted">Main features of the app — details are in the README.</p><div class="list-card"><b>Connect WhatsApp</b><p>QR scan or Number Code (Linked Devices &gt; Link with phone number).</p></div><div class="list-card"><b>Send</b><p>Single message, template message, ya campaign schedule.</p></div><div class="list-card"><b>Group link &amp; slow add</b><p>Paste a group link to check it, then add members gradually with a slow add job; privacy-restricted numbers get an invite link.</p></div><div class="list-card"><b>Residential proxies</b><p>Give each account a different IP/location — Settings &gt; Residential Proxies.</p></div><div class="list-card"><b>Browser fingerprint</b><p>Each profile looks like a different device (user-agent, viewport, timezone).</p></div><div class="list-card"><b>Safety</b><p>Delays and batch limits lower the ban risk, they do not remove it. Only message or add numbers that have agreed.</p></div>`);
 document.getElementById('checkUpdatesBtn').onclick = async () => {
   try {
     const v = await api('/api/version');
-    showInfo('Check for Updates', `<div class="list-card"><b>Current version</b><p>Version ${v.version}</p></div><div class="list-card"><b>Update available</b><p>${v.updateAvailable ? 'Haan — GitHub se naya code pull karke deploy karo.' : 'Nahi — ye version latest hai.'}</p></div><div class="list-card"><b>Repo</b><p><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
+    showInfo('Check for Updates', `<div class="list-card"><b>Current version</b><p>Version ${v.version}</p></div><div class="list-card"><b>Update available</b><p>${v.updateAvailable ? 'Yes — pull the new code from GitHub and deploy it.' : 'No — this is the latest version.'}</p></div><div class="list-card"><b>Repo</b><p><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
   } catch (error) {
-    showInfo('Check for Updates', `<p class="muted">Version check nahi ho paya: ${error.message}</p>`);
+    showInfo('Check for Updates', `<p class="muted">Version check failed: ${error.message}</p>`);
   }
 };
 document.getElementById('manageAccounts').onclick = () => showPage('accounts');
@@ -635,17 +654,11 @@ document.getElementById('openAccountsPanel').onclick = () => showPage('accounts'
 document.getElementById('dashSend').onclick = () => showPage('sender');
 document.getElementById('dashCampaign').onclick = () => openWizard();
 document.getElementById('dashAutoReply').onclick = () => { showPage('settings'); showPanel('autoReplyPanel'); };
-on('dashSettings', 'click', () => showPage('settings'));
 document.getElementById('viewAllCampaigns').onclick = () => showPage('campaigns');
 document.getElementById('overviewRange').onchange = renderDashboard;
 document.getElementById('dashAddAccount').onclick = focusAddAccountForm;
 document.getElementById('dashImport').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
-on('quickAddContacts', 'click', () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); });
-on('quickUseTemplate', 'click', () => { showPage('settings'); showPanel('templatesPanel'); });
-on('quickSchedule', 'click', () => { showPage('sender'); document.getElementById('scheduleDate').focus(); });
-on('quickReports', 'click', () => showPage('logs'));
 document.getElementById('dashBell').onclick = () => showPage('logs');
-on('sidebarReports', 'click', () => showPage('logs'));
 on('avatarBtn', 'click', () => showPage('accounts'));
 on('heroBulk', 'click', () => showPage('sender'));
 on('heroAutoReply', 'click', () => { showPage('settings'); showPanel('autoReplyPanel'); });
@@ -698,7 +711,7 @@ document.querySelectorAll('[data-contact-tab]').forEach((btn) => btn.onclick = (
 document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); };
 on('contactsEmptySync', 'click', () => document.getElementById('syncGroups')?.click());
 on('groupSearch', 'input', filterContactGroups);
-on('addGroupBtn', 'click', () => { showPage('settings'); showPanel('dataPanel'); showToast('WhatsApp group link paste karo, phir Check Group Link dabao'); setTimeout(() => document.getElementById('groupLink')?.focus(), 100); });
+on('addGroupBtn', 'click', () => { showPage('settings'); showPanel('dataPanel'); showToast('Paste a WhatsApp group link, then tap Check Group Link'); setTimeout(() => document.getElementById('groupLink')?.focus(), 100); });
 on('rowYourGroups', 'click', () => {
   const hasGroups = document.querySelectorAll('#targets input[type=checkbox], #groups input[type=checkbox]').length > 0;
   if (!hasGroups) { document.getElementById('syncGroups')?.click(); return; }
@@ -718,35 +731,35 @@ function filterContactGroups() {
 }
 async function loadGroupsList() {
   const box = document.getElementById('groups');
-  box.innerHTML = 'Groups load ho rahe hain...';
+  box.innerHTML = 'Loading groups...';
   updateContactsEmpty();
   try {
     const groups = await api(`/api/groups?profileId=${activeId()}`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
-    box.innerHTML = groups.filter((g) => (g.name || '').toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name || g.id}${g.type === 'community_announcement' ? ' — Community announcement' : g.type === 'community_group' ? ' — Community group' : ''}</label>`).join('') || 'Groups nahi mile';
+    box.innerHTML = groups.filter((g) => (g.name || '').toLowerCase().includes(q)).map((g) => `<label class="group"><input class="group-check" type="checkbox" value="${g.id}" onchange="renderLists()"> ${g.name || g.id}${g.type === 'community_announcement' ? ' — Community announcement' : g.type === 'community_group' ? ' — Community group' : ''}</label>`).join('') || 'No groups found';
     renderLists();
   } catch (error) {
-    box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
+    box.innerHTML = `Groups could not be loaded: ${error.message}. First check that WhatsApp shows Connected, then tap Sync again.`;
   }
   updateContactsEmpty();
 }
 async function loadTargetsList() {
   const box = document.getElementById('targets');
-  box.innerHTML = 'Groups/channels load ho rahe hain...';
+  box.innerHTML = 'Loading groups/channels...';
   updateContactsEmpty();
   try {
     const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
-    box.innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type === 'community_announcement' ? 'Community announcement' : t.type === 'community_group' ? 'Community group' : t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
+    box.innerHTML = targets.filter((t) => (t.name || '').toLowerCase().includes(q)).map((t) => `<label class="group"><input class="target-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.type === 'community_announcement' ? 'Community announcement' : t.type === 'community_group' ? 'Community group' : t.type} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin not confirmed'}${t.canSend ? '' : ' — cannot send'}</label>`).join('') || 'No groups, communities or channels you admin were found';
     renderLists();
   } catch (error) {
-    box.innerHTML = `Groups/channels load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
+    box.innerHTML = `Groups/channels could not be loaded: ${error.message}. First check that WhatsApp shows Connected, then tap Sync again.`;
   }
   updateContactsEmpty();
 }
 document.getElementById('loadGroups').onclick = loadGroupsList;
 document.getElementById('loadTargets').onclick = loadTargetsList;
-document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Pehle file chuno'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers mile`; renderLists(); };
+document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Choose a file first'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers found`; renderLists(); };
 document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
 
 document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
@@ -766,14 +779,14 @@ document.getElementById('tabAi').onclick = () => { showPage('settings'); showPan
 document.getElementById('senderSaveTemplate').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
 document.getElementById('templateSearch').oninput = renderLists;
 document.getElementById('autoBotToggle').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ autoReplyEnabled: state.settings?.autoReplyEnabled === false }) }); refresh(); };
-document.getElementById('autoWelcomeBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: 'hi', reply: 'Welcome! Kaise madad kar sakte hain?' }) }); refresh(); };
+document.getElementById('autoWelcomeBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: 'hi', reply: 'Welcome! How can I help you?' }) }); refresh(); };
 document.querySelectorAll('[data-panel]').forEach((btn) => btn.onclick = () => { if (btn.dataset.nav) handleNavClick(btn); else showPanel(btn.dataset.panel); });
 
 document.getElementById('saveTemplateBtn').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
 document.getElementById('saveSettingsBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ speed: settingSpeed.value, retry: settingRetry.value, after: settingAfter.value, order: settingOrder.value }) }); refresh(); };
 document.getElementById('saveGeneralBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ appName: settingAppName.value, language: settingLanguage.value, theme: settingTheme.value, deliveryReports: settingDeliveryReports.checked, autoCleanLogs: settingAutoClean.checked }) }); refresh(); };
 document.getElementById('saveAutoReplyBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: autoKeyword.value, reply: autoReplyText.value }) }); refresh(); };
-document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook save ho gaya'; refresh(); };
+document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook saved'; refresh(); };
 document.getElementById('testWebhookBtn').onclick = async () => { const data = await api('/api/webhook/test', { method: 'POST', body: JSON.stringify({ url: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = JSON.stringify(data, null, 2); };
 document.getElementById('addProxyBtn').onclick = () => addProxyFromForm().catch(() => {});
 document.getElementById('acctAddProxyToggle').onclick = () => {
@@ -788,15 +801,15 @@ document.getElementById('acctBulkAddProxy').onclick = () => addProxiesBulk().cat
 document.getElementById('assignProxyBtn').onclick = () => assignProxyToActive().catch((e) => setAddStatus(`Proxy could not be assigned: ${e.message}`));
 document.getElementById('clearLogsBtn').onclick = async () => { await api('/api/data/clear-logs', { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('inspectGroupLink').onclick = async () => { const data = await api('/api/group-link/inspect', { method: 'POST', body: JSON.stringify({ profileId: activeId(), link: document.getElementById('groupLink').value }) }); document.getElementById('groupLinkResult').textContent = JSON.stringify(data, null, 2); if (data.id) document.getElementById('addGroupId').value = data.id; };
-document.getElementById('previewSeries').onclick = async () => { const data = await api('/api/contact-series/preview', { method: 'POST', body: JSON.stringify({ from: document.getElementById('seriesFrom').value, to: document.getElementById('seriesTo').value, limit: 20 }) }); document.getElementById('seriesPreview').textContent = `Total ${data.total} numbers. Pehle: ${(data.numbers || []).join(', ')}${data.truncated ? ' ...' : ''}`; };
+document.getElementById('previewSeries').onclick = async () => { const data = await api('/api/contact-series/preview', { method: 'POST', body: JSON.stringify({ from: document.getElementById('seriesFrom').value, to: document.getElementById('seriesTo').value, limit: 20 }) }); document.getElementById('seriesPreview').textContent = `Total ${data.total} numbers. First: ${(data.numbers || []).join(', ')}${data.truncated ? ' ...' : ''}`; };
 function updateAddDelayWarning() {
   const delaySeconds = Number(document.getElementById('addDelaySeconds')?.value || 8);
   const batchSeconds = Number(document.getElementById('addBatchDelaySeconds')?.value || 60);
   const el = document.getElementById('addDelayWarning');
   if (!el) return;
-  if (delaySeconds < 5) el.textContent = 'Delay 5 second se kam nahi ho sakta — server 5 second minimum lagayega.';
-  else if (delaySeconds < 8) el.textContent = 'Har number ke beech delay 8 second se kam hai — number ban hone ka risk badhega.';
-  else if (batchSeconds < 30) el.textContent = 'Batch ke baad ka pause 30 second se kam hai — number ban hone ka risk badhega.';
+  if (delaySeconds < 5) el.textContent = 'Delay cannot be less than 5 seconds — the server enforces a 5 second minimum.';
+  else if (delaySeconds < 8) el.textContent = 'Delay between numbers is less than 8 seconds — the risk of the number being banned increases.';
+  else if (batchSeconds < 30) el.textContent = 'Pause after each batch is less than 30 seconds — the risk of the number being banned increases.';
   else el.textContent = '';
 }
 document.getElementById('addDelaySeconds').oninput = updateAddDelayWarning;
@@ -807,7 +820,17 @@ document.getElementById('parseCommand').onclick = async () => { const data = awa
 
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; });
-document.querySelectorAll('.download-app-btn').forEach((btn) => { btn.onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return; } showToast('App download jald aayega'); }; });
+async function triggerInstallPrompt() {
+  if (!installPrompt) { showToast('Install is not offered by this browser right now — use Add to Home Screen from the browser menu.'); return; }
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+}
+document.querySelectorAll('.download-app-btn').forEach((btn) => { btn.onclick = () => {
+  showInfo('Download App', `<p class="muted">There is no APK file for this app yet. Install it on your phone as a web app instead — it works the same way, with its own home-screen icon.</p><div class="list-card"><b>Install now</b><p><button type="button" id="installAppBtn" class="btn-purple">Install App</button></p><p class="muted">If your browser offers an install dialog it will open. Otherwise use the steps below.</p></div><div class="list-card"><b>Android (Chrome)</b><p>Tap the browser menu (⋮) → “Add to Home screen” or “Install app”.</p></div><div class="list-card"><b>iPhone (Safari)</b><p>Tap Share → “Add to Home Screen”.</p></div><div class="list-card"><b>Desktop (Chrome/Edge)</b><p>Click the install icon in the address bar, or menu → “Install WhatsApp Agent Sender”.</p></div><div class="list-card"><b>Note</b><p>Your WhatsApp accounts and settings stay on this server — installing only adds a shortcut, nothing is reinstalled.</p></div>`);
+  const ib = document.getElementById('installAppBtn');
+  if (ib) ib.onclick = () => triggerInstallPrompt().catch(() => {});
+}; });
 
 /* ---------- Create Campaign wizard (steps 1-4) ---------- */
 let wizardStep = 1;
@@ -859,22 +882,22 @@ function syncWizardToSender() {
 async function loadWizardGroups() {
   const box = document.getElementById('wizGroups');
   if (!box) return;
-  box.innerHTML = 'Groups load ho rahe hain...';
+  box.innerHTML = 'Loading groups...';
   try {
     const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
-    box.innerHTML = targets.map((t) => `<label class="group"><input class="group-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
+    box.innerHTML = targets.map((t) => `<label class="group"><input class="group-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin not confirmed'}${t.canSend ? '' : ' — cannot send'}</label>`).join('') || 'No groups, communities or channels you admin were found';
     wizardGroupsLoaded = true;
     renderLists();
   } catch (error) {
-    box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo.`;
+    box.innerHTML = `Groups could not be loaded: ${error.message}. First check that WhatsApp shows Connected.`;
   }
 }
 function renderWizardReview() {
-  const name = wizVal('campName') || '(naam nahi diya)';
+  const name = wizVal('campName') || '(no name given)';
   const msg = wizVal('campMessage') || '(message khaali hai)';
   const recips = selectedGroups().length + (wizVal('wizNumbers').split(/\D+/).filter(Boolean).length) + uploadedNumbers.length;
   const date = wizVal('wizDate'); const time = wizVal('wizTime'); const interval = wizVal('wizInterval') || '120';
-  const sched = date && time ? `${date} ${time} se, har ${interval} minute` : `Abhi se, har ${interval} minute`;
+  const sched = date && time ? `${date} ${time}, every ${interval} minutes` : `From now, every ${interval} minutes`;
   const el = document.getElementById('wizReview');
   if (el) el.innerHTML = `<div class="list-card"><b>${name}</b><br><small>${wizVal('campDesc') || 'No description'}</small></div><div class="list-card"><b>Message</b><p>${msg}</p></div><div class="list-card"><b>Recipients:</b> ${recips} selected<br><b>Schedule:</b> ${sched}<br><b>Delay:</b> ${wizVal('campDelay')}s + random ${wizVal('campRandomDelay')}s · Max ${wizVal('campMaxRecipients')} · Dry run: ${document.getElementById('campDryRun')?.checked ? 'ON' : 'OFF'}</div>`;
 }
@@ -898,11 +921,11 @@ function wizardInit() {
     const list = document.getElementById('campMediaList');
     if (list) list.textContent = files.length ? files.map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`).join(', ') : '';
     const note = document.getElementById('campMediaNote');
-    if (note && files.length) note.textContent = 'Note: current send API sirf text bhejta hai — media is campaign ke saath send nahi hoga.';
+    if (note && files.length) note.textContent = 'Note: the current send API only sends text — media will not be sent with this campaign.';
   });
   on('campNext1', 'click', () => {
-    if (!wizVal('campName').trim()) { showToast('Campaign Name likho'); document.getElementById('campName')?.focus(); return; }
-    if (!wizVal('campMessage').trim()) { showToast('Message likho'); document.getElementById('campMessage')?.focus(); return; }
+    if (!wizVal('campName').trim()) { showToast('Enter a campaign name'); document.getElementById('campName')?.focus(); return; }
+    if (!wizVal('campMessage').trim()) { showToast('Write a message'); document.getElementById('campMessage')?.focus(); return; }
     syncWizardToSender();
     setWizardStep(2);
   });
@@ -917,10 +940,10 @@ function wizardInit() {
       const date = wizVal('wizDate'); const time = wizVal('wizTime');
       const startAt = date && time ? new Date(`${date}T${time}`).toISOString() : null;
       await api('/api/schedules', { method: 'POST', body: JSON.stringify({ ...payload(), name: wizVal('campName'), description: wizVal('campDesc'), intervalMinutes: Number(wizVal('wizInterval') || 120), startAt }) });
-      showToast('Campaign create ho gaya');
+      showToast('Campaign created');
       showPage('campaigns');
       refresh();
-    } catch (error) { showToast(`Campaign create nahi hua: ${error.message}`); }
+    } catch (error) { showToast(`Campaign could not be created: ${error.message}`); }
   });
   updateCampCharCount();
 }

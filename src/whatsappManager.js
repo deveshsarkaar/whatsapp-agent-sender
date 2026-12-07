@@ -88,7 +88,7 @@ class WhatsAppManager {
     if (attempts > MAX_RECONNECT_ATTEMPTS) {
       this.setProfileState(id, {
         status: 'disconnected',
-        error: `Reconnect ${MAX_RECONNECT_ATTEMPTS} baar fail hua — relink needed. QR ya pairing code se dobara connect karo.`,
+        error: `Reconnect failed ${MAX_RECONNECT_ATTEMPTS} times — relink needed. Connect again with a QR code or pairing code.`,
         needsRelink: true,
         reconnectAttempts: attempts - 1,
         nextReconnectAt: null
@@ -139,7 +139,7 @@ class WhatsAppManager {
     if (isRelinkReason(reasonText)) {
       this.clearReconnectTimer(id);
       this.setProfileState(id, {
-        error: 'Logged out — relink needed. QR ya pairing code se dobara connect karo.',
+        error: 'Logged out — relink needed. Connect again with a QR code or pairing code.',
         needsRelink: true,
         reconnectAttempts: 0,
         nextReconnectAt: null
@@ -154,7 +154,7 @@ class WhatsAppManager {
     this.setProfileState(id, {
       status: 'auth_failure',
       socketState: null,
-      error: 'Auth failure — relink needed. QR ya pairing code se dobara connect karo.',
+      error: 'Auth failure — relink needed. Connect again with a QR code or pairing code.',
       needsRelink: true,
       reconnectAttempts: 0,
       nextReconnectAt: null,
@@ -426,7 +426,7 @@ class WhatsAppManager {
         this.setProfileState(id, { status: 'qr', qrDataUrl, pairingCode: null, error: null, qrUpdatedAt: new Date().toISOString() });
         appendLog({ type: 'qr', profileId: id });
       } catch (error) {
-        this.setProfileState(id, { status: 'error', error: `QR image nahi bana: ${error.message}` });
+        this.setProfileState(id, { status: 'error', error: `QR image could not be created: ${error.message}` });
         appendLog({ type: 'error', profileId: id, message: error.message });
       }
     });
@@ -579,7 +579,7 @@ class WhatsAppManager {
       const client = this.clients.get(id);
       if (!client) {
         const state = this.getProfileState(id);
-        if (state.status === 'auth_failure' || state.needsRelink) throw new Error(state.error || 'Relink needed — QR ya pairing code se dobara connect karo.');
+        if (state.status === 'auth_failure' || state.needsRelink) throw new Error(state.error || 'Relink needed — connect again with a QR code or pairing code.');
         throw new Error(this.getProfileState(id).error || 'Profile is not ready');
       }
       await this.syncClientState(id);
@@ -602,7 +602,7 @@ class WhatsAppManager {
     }
     const current = this.getProfileState(id);
     if (current.status === 'authenticated' || current.socketState === 'CONNECTED') {
-      throw new Error(`WhatsApp connected hai, lekin chats load nahi hue: ${lastError?.message || 'ready timeout'}`);
+      throw new Error(`WhatsApp is connected, but chats could not be loaded: ${lastError?.message || 'ready timeout'}`);
     }
     throw new Error(current.error || 'Profile is not ready');
   }
@@ -618,7 +618,7 @@ class WhatsAppManager {
 
       await this.startProfile(id, { pairPhoneNumber: digits });
       const client = this.clients.get(id);
-      if (!client) throw new Error(this.getProfileState(id).error || 'WhatsApp client start nahi hua');
+      if (!client) throw new Error(this.getProfileState(id).error || 'WhatsApp client did not start');
       if (typeof client.requestPairingCode !== 'function') {
         throw new Error('Pairing code is not available in this whatsapp-web.js version. Use QR connect, or update whatsapp-web.js.');
       }
@@ -627,10 +627,10 @@ class WhatsAppManager {
         const current = this.getProfileState(id);
         if (CONNECTED_STATUSES.has(current.status)) return null;
         if (current.pairingCode) return current.pairingCode;
-        if (current.status === 'error' || current.status === 'auth_failure') throw new Error(current.error || 'WhatsApp client start nahi hua');
+        if (current.status === 'error' || current.status === 'auth_failure') throw new Error(current.error || 'WhatsApp client did not start');
         await sleep(500);
       }
-      throw new Error('Pairing code nahi bana, thodi der baad dobara try karo');
+      throw new Error('Pairing code could not be created, try again in a little while');
     } catch (error) {
       this.setProfileState(id, { error: error.message });
       throw error;
@@ -674,7 +674,7 @@ class WhatsAppManager {
         await sleep(1500);
       }
     }
-    throw new Error(`Chats/groups load nahi hue: ${lastError?.message || 'unknown error'}`);
+    throw new Error(`Chats/groups could not be loaded: ${lastError?.message || 'unknown error'}`);
   }
 
   async listGroups(id) {
