@@ -35,8 +35,8 @@ test('add account form has a full world country picker', () => {
   const m = js.match(/const COUNTRIES = \[([\s\S]*?)\n\];/);
   assert.ok(m, 'no COUNTRIES list');
   const count = (m[1].match(/\['[A-Z]{2}',/g) || []).length;
-  assert.ok(count >= 190, `only ${count} countries, need the full world list`);
-  for (const name of ['India', 'United States', 'Vatican City', 'Dominican Republic', 'Jamaica']) {
+  assert.ok(count >= 240, `only ${count} countries, need the full 249-country list`);
+  for (const name of ['India', 'United States', 'Vatican City', 'Dominican Republic', 'Jamaica', 'American Samoa', 'Wake Island', 'Türkiye', 'Isle of Man']) {
     assert.ok(m[1].includes(`'${name}'`), `missing country ${name}`);
   }
   assert.ok(js.includes('scrollIntoView'), 'picker does not scroll the selected country into view');
