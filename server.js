@@ -9,6 +9,7 @@ const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/pr
 const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays } = require('./src/groupTools');
 const { readJson, writeJson, appendLog } = require('./src/store');
 const { getAntiBan, normalizeAntiBan } = require('./src/antiBan');
+const { generateVariants } = require('./src/variants');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -55,7 +56,7 @@ function writeProxies(proxies) {
   return proxies;
 }
 
-async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride }) {
+async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0 }) {
   if (!profileId) throw new Error('Profile required');
   if (!message) throw new Error('Message required');
   const recipients = [
@@ -64,8 +65,13 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun
   ];
   if (!recipients.length) throw new Error('No recipients selected');
   const antiBan = antiBanOverride ? normalizeAntiBan(antiBanOverride) : getAntiBan(readJson('settings.json', {}));
+  // Bulk variants: generate N different wordings server-side when asked
+  // (variantCount > 0) and no explicit variant list was supplied.
+  const variantList = Array.isArray(variants) && variants.length
+    ? variants
+    : (Number(variantCount) > 0 ? generateVariants(message, variantCount).variants : null);
   const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
-  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId) });
+  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId), variants: variantList });
 }
 
 function startSchedule(schedule) {
@@ -354,6 +360,14 @@ app.post('/api/upload-numbers', upload.single('file'), (req, res) => {
   } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
+app.post('/api/variants', (req, res) => {
+  // Preview the bulk variants before sending: { message, count } ->
+  // { variants, requested, generated }.
+  const { message, count } = req.body || {};
+  if (!String(message || '').trim()) return res.status(400).json({ error: 'Enter a message first' });
+  res.json(generateVariants(message, count));
+});
+
 app.post('/api/send', async (req, res) => {
   try {
     const numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
@@ -366,7 +380,9 @@ app.post('/api/send', async (req, res) => {
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,
       maxRecipients: req.body.maxRecipients,
-      antiBan: req.body.antiBan
+      antiBan: req.body.antiBan,
+      variants: req.body.variants,
+      variantCount: req.body.variantCount
     });
     res.json({ results });
   } catch (error) { res.status(400).json({ error: error.message }); }
@@ -456,7 +472,9 @@ app.post('/api/schedules', (req, res) => {
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,
       maxRecipients: req.body.maxRecipients,
-      antiBan: req.body.antiBan ? normalizeAntiBan(req.body.antiBan) : undefined
+      antiBan: req.body.antiBan ? normalizeAntiBan(req.body.antiBan) : undefined,
+      variants: req.body.variants,
+      variantCount: req.body.variantCount
     },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()

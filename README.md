@@ -71,6 +71,12 @@ Live WhatsApp sending is not tested by the unit tests; connect a test profile ma
 - Invite on fail (default ON): if a number cannot be added directly (e.g. privacy settings), the app sends that number a 1-to-1 message with the group invite link instead of failing silently. Each number's result is recorded separately as `added`, `invited`, `failed` or `skipped`, with the reason.
 - This lowers risk compared with bulk adding, but no method can guarantee that WhatsApp/Meta will never restrict a number or group. The safest route is invite-link opt-in with admin approval, or the official WhatsApp Business API for scale.
 
+## Bulk message sending with variants
+
+- Upload an Excel/CSV file of numbers (Sender page → Import), or paste numbers, or pick groups — then Send Now or schedule it.
+- **Bulk variants (Sender page → Compose Message → Bulk Message Variants):** write one message, click Generate Variants (default 50, up to 500). The app builds that many different wordings — same meaning, different greeting, synonyms and closer — and deals a different one to each person, so 100 recipients do not all get identical text. Preview the first few before sending. If a message has very few changeable words, the app reports how many unique variants it actually made. Anti-ban random delays and batch breaks apply to bulk sends too.
+- Honest limit: variants are local word swaps, not AI paraphrasing, and no bulk method makes a ban impossible — only message people who agreed to be contacted, and keep lists clean.
+
 ## Own groups, communities and channels
 
 Click **Mere group/community/channel** to list WhatsApp groups, community announcement/subgroups and channels where the connected profile is admin/owner. Tick the targets, write the message, then use **Send now** or **Start schedule**. Read-only targets are shown disabled because WhatsApp will not let that profile post there.

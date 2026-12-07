@@ -1,6 +1,7 @@
 const { phoneToChatId } = require('./phone');
 const { appendLog } = require('./store');
 const { getAntiBan, randomDelayMs, randomBatchBreakMs, applyVariation, dailyLimitReached } = require('./antiBan');
+const { shuffled } = require('./variants');
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,9 +15,15 @@ function sleep(ms) {
 async function sendToRecipients({
   client, profileId, recipients, message, dryRun = false,
   delayMs = 0, randomDelayMs: legacyRandomMs = 0, maxRecipients = 0,
-  antiBan: antiBanInput, sentToday = 0, onBatch = null
+  antiBan: antiBanInput, sentToday = 0, onBatch = null,
+  variants = null
 }) {
   const antiBan = getAntiBan({ antiBan: antiBanInput });
+  // Bulk variants: when the caller generated N different wordings of the
+  // message, shuffle them once and deal a different one to each
+  // recipient (wrapping only if there are more recipients than variants).
+  const variantList = Array.isArray(variants) && variants.length ? shuffled(variants) : null;
+  let variantIndex = 0;
   const results = [];
   // 0 / missing = unlimited. A positive number still caps the run.
   const cap = Number(maxRecipients) || 0;
@@ -38,8 +45,12 @@ async function sendToRecipients({
       results.push({ status: 'skipped', label, reason: 'Invalid recipient' });
       continue;
     }
-    // Each recipient gets its own spintax variation of the message.
-    const text = applyVariation(message, antiBan);
+    // Each recipient gets its own wording: a bulk variant when available,
+    // otherwise the spintax expansion of the message.
+    const text = variantList
+      ? variantList[variantIndex % variantList.length]
+      : applyVariation(message, antiBan);
+    variantIndex += 1;
     if (dryRun) {
       results.push({ status: 'dry_run', label, chatId });
       continue;

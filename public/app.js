@@ -80,7 +80,11 @@ function payload() {
     delayMs: Number(document.getElementById('delaySeconds')?.value || 5) * 1000,
     randomDelayMs: Number(document.getElementById('randomDelaySeconds')?.value || 0) * 1000,
     maxRecipients: Number(document.getElementById('maxRecipients').value),
-    dryRun: document.getElementById('dryRun').checked
+    dryRun: document.getElementById('dryRun').checked,
+    variantCount: document.getElementById('useVariants')?.checked ? Number(document.getElementById('variantCount')?.value || 50) : 0,
+    // Only reuse the previewed variants when the message has not changed
+    // since they were generated; otherwise the server regenerates them.
+    variants: (window.generatedVariants && window.generatedVariantsMessage === document.getElementById('message').value) ? window.generatedVariants : null
   };
 }
 function on(id, evt, fn) { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); }
@@ -771,6 +775,19 @@ document.getElementById('uploadNumbers').onclick = async () => { const file = do
 document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
 
 document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
+document.getElementById('generateVariantsBtn').onclick = async () => {
+  const message = document.getElementById('message').value;
+  if (!message.trim()) { showToast('Write a message first'); return; }
+  const data = await api('/api/variants', { method: 'POST', body: JSON.stringify({ message, count: Number(document.getElementById('variantCount')?.value || 50) }) });
+  window.generatedVariants = data.variants || [];
+  window.generatedVariantsMessage = message;
+  const preview = document.getElementById('variantsPreview');
+  if (preview) {
+    const shown = (data.variants || []).slice(0, 5).map((v, i) => `<div class="list-card"><b>Variant ${i + 1}</b><p>${v.replace(/</g, '&lt;')}</p></div>`).join('');
+    preview.innerHTML = `<p><b>${data.generated} variants generated</b> (asked for ${data.requested}). First few:</p>${shown}${(data.variants || []).length > 5 ? '<p class="muted">…and more. Each person gets a different one when sending.</p>' : ''}`;
+  }
+  showToast(`${data.generated} variants generated`);
+};
 document.getElementById('startSchedule').onclick = async () => { const date = document.getElementById('scheduleDate')?.value; const time = document.getElementById('scheduleTime')?.value; const startAt = date && time ? new Date(`${date}T${time}`).toISOString() : null; await api('/api/schedules', { method: 'POST', body: JSON.stringify({ ...payload(), intervalMinutes: Number(document.getElementById('intervalMinutes').value), startAt }) }); showPage('campaigns'); refresh(); };
 document.getElementById('createCampaign').onclick = () => openWizard();
 document.querySelectorAll('[data-campaign-filter]').forEach((btn) => btn.onclick = () => { campaignFilter = btn.dataset.campaignFilter; document.querySelectorAll('[data-campaign-filter]').forEach((b) => b.classList.toggle('active', b === btn)); renderCampaigns(); });

@@ -312,6 +312,11 @@
           <div class="grid2"><label>Message Delay (seconds)<input id="delaySeconds" type="number" value="5"></label><label>Random Delay (seconds)<input id="randomDelaySeconds" type="number" value="10"></label></div>
           <input id="delayMs" type="hidden" value="5000">
           <div class="grid2"><label>Max recipients (0 = unlimited)<input id="maxRecipients" type="number" value="0" min="0"></label><label class="check"><input id="dryRun" type="checkbox"> Dry run</label></div>
+          <h3 style="margin-top:14px">Bulk Message Variants</h3>
+          <p class="muted">One message becomes many wordings — each person gets a different version, so bulk text does not look like spam. Same meaning, different words: greeting, synonyms and closer change. Preview them before sending.</p>
+          <div class="row"><label>Variants to generate<input id="variantCount" type="number" value="50" min="1" max="500"></label><button id="generateVariantsBtn" type="button" class="light-btn">Generate Variants</button></div>
+          <label class="check"><input id="useVariants" type="checkbox" checked> Use a different variant for each person when sending</label>
+          <div id="variantsPreview" class="muted"></div>
         </section>
 
         <section class="card">
