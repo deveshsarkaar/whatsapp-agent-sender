@@ -85,16 +85,65 @@ function payload() {
 }
 function on(id, evt, fn) { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); }
 function showToast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 2600); }
+let drawerPanel = null;
+function syncDrawerActive() {
+  const currentPage = document.querySelector('.page.active')?.id?.replace('page-', '') || 'dashboard';
+  const navPage = currentPage === 'create' ? 'campaigns' : currentPage;
+  document.querySelectorAll('.drawer-item').forEach((el) => {
+    let active = false;
+    if (el.dataset.nav === navPage) {
+      if (el.dataset.panel) active = drawerPanel === el.dataset.panel;
+      else active = !(navPage === 'settings' && drawerPanel);
+    }
+    el.classList.toggle('active', active);
+  });
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerOverlay')?.classList.remove('open');
+}
+function openDrawer() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerOverlay')?.classList.add('open');
+}
+function renderDrawerUser() {
+  const active = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
+  const name = active?.name || 'My Account';
+  const nameEl = document.getElementById('drawerUserName');
+  if (nameEl) nameEl.textContent = name;
+  const initEl = document.getElementById('drawerUserInitials');
+  if (initEl) initEl.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'WA';
+  const pill = document.getElementById('drawerConnPill');
+  const txt = document.getElementById('drawerConnText');
+  if (pill && txt) {
+    const label = active ? connectionLabel(active) : 'Not Connected';
+    txt.textContent = label;
+    pill.classList.toggle('off', label !== 'Connected');
+  }
+}
+let infoReturnPage = 'dashboard';
+function showInfo(title, html) {
+  infoReturnPage = document.querySelector('.page.active')?.id?.replace('page-', '') || 'dashboard';
+  document.getElementById('infoTitle').textContent = title;
+  document.getElementById('infoBody').innerHTML = html;
+  showPage('info');
+}
 function showPage(page) {
+  if (page !== 'settings') drawerPanel = null;
+  if (page === 'settings') drawerPanel = document.querySelector('.panel.active')?.id || null;
+  document.body.classList.toggle('hide-appbar', page === 'plan' || page === 'upgrade');
   document.querySelectorAll('.page').forEach((el) => el.classList.toggle('active', el.id === `page-${page}`));
   const navPage = page === 'create' ? 'campaigns' : page;
   document.querySelectorAll('.bottom-nav button').forEach((el) => el.classList.toggle('active', el.dataset.nav === navPage));
   /* Top bar stays "WhatsApp Agent / Bulk & Automated Messaging" on every page (per screenshots). */
-  document.getElementById('drawer').classList.remove('open');
+  closeDrawer();
+  syncDrawerActive();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function showPanel(panelId) {
+  drawerPanel = panelId;
   document.querySelectorAll('.panel').forEach((el) => el.classList.toggle('active', el.id === panelId));
+  syncDrawerActive();
 }
 function campaignStatus(s) {
   if (s.startAt && new Date(s.startAt) > new Date()) return 'scheduled';
@@ -220,6 +269,7 @@ async function assignProxyToActive() {
 async function refresh() {
   state = await api('/api/state');
   renderProfiles();
+  renderDrawerUser();
   renderProxies();
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
   const connHtml = isConnected(active) ? '<span class="status-dot"></span>Connected' : active && ['starting', 'qr', 'pairing_code'].includes(active.status) ? '<span class="status-dot off"></span>Connecting' : '<span class="status-dot off"></span>Not Connected';
@@ -360,12 +410,51 @@ async function toggleAutoReply(id) { await api(`/api/auto-replies/${id}/toggle`,
 async function deleteAutoReply(id) { await fetch(`/api/auto-replies/${id}`, { method: 'DELETE' }); refresh(); }
 
 document.querySelectorAll('[data-nav]').forEach((btn) => btn.onclick = () => { showPage(btn.dataset.nav); if (btn.dataset.panel) showPanel(btn.dataset.panel); });
-document.getElementById('menuBtn').onclick = () => document.getElementById('drawer').classList.add('open');
-document.getElementById('drawerClose').onclick = () => document.getElementById('drawer').classList.remove('open');
-document.getElementById('helpBtn').onclick = () => { document.getElementById('drawerResult').textContent = 'Help: pehle WhatsApp connect karo, phir Contacts se group/number chuno, Sender se message bhejo ya schedule lagao.'; };
-document.getElementById('docsBtn').onclick = () => { document.getElementById('drawerResult').textContent = 'Documentation: README me setup, connect, send, schedule, group link aur slow add ke steps hain.'; };
-document.getElementById('checkUpdatesBtn').onclick = async () => { const v = await api('/api/version'); document.getElementById('drawerResult').textContent = `Version ${v.version}. Update available: ${v.updateAvailable ? 'haan' : 'nahi'}`; };
-document.getElementById('drawerLogout').onclick = async () => { if (activeId()) await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
+document.getElementById('menuBtn').onclick = openDrawer;
+document.getElementById('drawerClose').onclick = closeDrawer;
+document.getElementById('drawerOverlay').onclick = closeDrawer;
+document.getElementById('drawerPlanPill').onclick = () => showPage('plan');
+document.getElementById('drawerPlanFooter').onclick = () => showPage('plan');
+document.getElementById('planBack').onclick = () => showPage('dashboard');
+document.getElementById('upgradeBack').onclick = () => showPage('plan');
+document.getElementById('extendPlanBtn').onclick = () => showPage('upgrade');
+document.getElementById('upgradeViewDetails').onclick = () => showPage('plan');
+document.getElementById('billingHistoryBtn').onclick = () => showToast('Billing history abhi is app me available nahi hai — ye self-hosted app hai, koi billing nahi hai.');
+let selectedPlanPrice = 2499;
+function updatePayButton() {
+  const el = document.getElementById('payNowText');
+  if (el) el.textContent = `Pay ₹${selectedPlanPrice.toLocaleString('en-IN')} Now`;
+}
+document.querySelectorAll('.plan-option').forEach((btn) => btn.onclick = () => {
+  document.querySelectorAll('.plan-option').forEach((b) => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedPlanPrice = Number(btn.dataset.price || 2499);
+  updatePayButton();
+  document.getElementById('payNotice').hidden = true;
+});
+document.querySelectorAll('.pay-method').forEach((btn) => btn.onclick = () => {
+  document.querySelectorAll('.pay-method').forEach((b) => b.classList.remove('selected'));
+  btn.classList.add('selected');
+});
+document.getElementById('payNowBtn').onclick = () => {
+  const notice = document.getElementById('payNotice');
+  notice.hidden = false;
+  notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  showToast('Payment abhi is app me connected nahi hai — plan lene ke liye Devesh bhai se sampark karein.');
+};
+api('/api/version').then((v) => { document.querySelectorAll('.plan-version').forEach((el) => { el.textContent = `v${v.version}`; }); }).catch(() => {});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+document.getElementById('infoBack').onclick = () => showPage(infoReturnPage);
+document.getElementById('helpBtn').onclick = () => showInfo('Help & Support', `<p class="muted">WhatsApp connect karo, phir Contacts se group/number chuno, Sender se message bhejo ya schedule lagao.</p><div class="list-card"><b>1. Connect</b><p>WhatsApp Sender page par QR scan karo ya Number Code use karo.</p></div><div class="list-card"><b>2. Recipients chuno</b><p>Contacts page par groups sync karo ya numbers upload karo.</p></div><div class="list-card"><b>3. Message bhejo</b><p>Sender ya Campaigns se message bhejo; delay aur dry run Sending Settings me milenge.</p></div><div class="list-card"><b>Support</b><p>Bug ya feature request ke liye GitHub repo par issue kholo:<br><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
+document.getElementById('docsBtn').onclick = () => showInfo('Documentation', `<p class="muted">App ke main features — detail README me hai.</p><div class="list-card"><b>Connect WhatsApp</b><p>QR scan ya Number Code (Linked Devices &gt; Link with phone number).</p></div><div class="list-card"><b>Send</b><p>Single message, template message, ya campaign schedule.</p></div><div class="list-card"><b>Group link &amp; slow add</b><p>Group link paste karke check karo, phir slow add job se thode-thode karke add karo; privacy wale number ko invite link bhejta hai.</p></div><div class="list-card"><b>Residential proxies</b><p>Har account ko alag IP/location do — Settings &gt; Residential Proxies.</p></div><div class="list-card"><b>Browser fingerprint</b><p>Har profile alag device jaisa dikhta hai (user-agent, viewport, timezone).</p></div><div class="list-card"><b>Safety</b><p>Delay aur batch limit ban risk kam karte hain, khatam nahi karte. Sirf un numbers ko message/add karo jinki haan ho.</p></div>`);
+document.getElementById('checkUpdatesBtn').onclick = async () => {
+  try {
+    const v = await api('/api/version');
+    showInfo('Check for Updates', `<div class="list-card"><b>Current version</b><p>Version ${v.version}</p></div><div class="list-card"><b>Update available</b><p>${v.updateAvailable ? 'Haan — GitHub se naya code pull karke deploy karo.' : 'Nahi — ye version latest hai.'}</p></div><div class="list-card"><b>Repo</b><p><a href="https://github.com/deveshsarkaar/whatsapp-agent-sender" target="_blank" rel="noopener">github.com/deveshsarkaar/whatsapp-agent-sender</a></p></div>`);
+  } catch (error) {
+    showInfo('Check for Updates', `<p class="muted">Version check nahi ho paya: ${error.message}</p>`);
+  }
+};
 document.getElementById('manageAccounts').onclick = () => showPage('accounts');
 document.getElementById('addNewAccount').onclick = focusAddAccountForm;
 document.getElementById('openAccounts').onclick = () => showPage('accounts');

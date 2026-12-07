@@ -22,23 +22,38 @@
       </div>
     </header>
 
-    <aside id="drawer" class="drawer">
-      <button id="drawerClose" class="drawer-close">×</button>
-      <div class="drawer-user"><span class="avatar">DS</span><div><b>Devesh Jain</b><small>WhatsApp Agent Sender</small></div></div>
-      <button data-nav="dashboard">Dashboard</button>
-      <button data-nav="sender">WhatsApp Sender</button>
-      <button data-nav="campaigns">Campaigns</button>
-      <button data-nav="contacts">Contacts</button>
-      <button data-nav="logs">Logs &amp; Reports</button>
-      <button data-nav="settings" data-panel="templatesPanel">Message Templates</button>
-      <button data-nav="settings" data-panel="autoReplyPanel">Auto Reply (Bot)</button>
-      <button data-nav="accounts">WhatsApp Accounts</button>
-      <button data-nav="settings">Settings</button>
-      <button id="helpBtn">Help &amp; Support</button>
-      <button id="docsBtn">Documentation</button>
-      <button id="checkUpdatesBtn">Check for Updates</button>
-      <button id="drawerLogout" class="danger-text">Logout</button>
-      <pre id="drawerResult"></pre>
+    <div id="drawerOverlay" class="drawer-overlay"></div>
+    <aside id="drawer" class="drawer" aria-label="Menu">
+      <div class="drawer-header">
+        <svg class="drawer-wave" viewBox="0 0 320 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34 C 70 6 150 58 320 18 L320 60 L0 60 Z" fill="rgba(255,255,255,.10)"/><path d="M0 44 C 90 20 180 60 320 34 L320 60 L0 60 Z" fill="rgba(255,255,255,.08)"/></svg>
+        <button id="drawerClose" class="drawer-close" aria-label="Close menu">&times;</button>
+        <div class="drawer-user-row">
+          <span id="drawerUserInitials" class="drawer-avatar">WA</span>
+          <div class="drawer-user-meta">
+            <span class="drawer-user-name"><b id="drawerUserName">My Account</b><span id="drawerPlanPill" class="pro-pill" role="button" tabindex="0"><svg viewBox="0 0 24 24" width="13" height="13" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg>Pro Plan</span></span>
+            <span class="drawer-user-sub">WhatsApp Agent Sender</span>
+          </div>
+        </div>
+        <span id="drawerConnPill" class="drawer-conn"><span class="status-dot"></span><span id="drawerConnText">Not Connected</span></span>
+      </div>
+      <nav class="drawer-menu">
+        <button class="drawer-item active" data-nav="dashboard"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="drawer-text"><b>Dashboard</b><small>Overview, stats and quick actions</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="sender"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><span class="drawer-text"><b>WhatsApp Sender</b><small>Connect and manage WhatsApp</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="campaigns"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="#7c3aed"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="drawer-text"><b>Campaigns</b><small>Create, manage and track campaigns</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="contacts"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span><span class="drawer-text"><b>Contacts</b><small>Manage groups, contacts and lists</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="logs"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="drawer-text"><b>Logs &amp; Reports</b><small>View message history and reports</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="settings" data-panel="templatesPanel"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="drawer-text"><b>Message Templates</b><small>Create and edit reusable templates</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="settings" data-panel="autoReplyPanel"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="currentColor" stroke="none"/></svg></span><span class="drawer-text"><b>Auto Reply (Bot)</b><small>Set auto replies for incoming messages</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="accounts"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="drawer-text"><b>WhatsApp Accounts</b><small>Manage multiple WhatsApp connections</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" data-nav="settings"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span><span class="drawer-text"><b>Settings</b><small>Configure sender and app preferences</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" id="helpBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span><span class="drawer-text"><b>Help &amp; Support</b><small>Get help, contact support and FAQs</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" id="docsBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="drawer-text"><b>Documentation</b><small>Guides, API docs and tutorials</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+        <button class="drawer-item" id="checkUpdatesBtn"><span class="drawer-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><span class="drawer-text"><b>Check for Updates</b><small>Get the latest features and improvements</small></span><span class="drawer-chevron">&rsaquo;</span></button>
+      </nav>
+      <div id="drawerPlanFooter" class="drawer-footer" role="button" tabindex="0">
+        <span class="plan-crown"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+        <b>Pro Plan</b>
+      </div>
     </aside>
 
     <main>
@@ -487,6 +502,139 @@
           <textarea id="commandText" rows="3" placeholder="Agent command: VIP groups me ye message har 2 ghante bhejo: ..."></textarea>
           <button id="parseCommand" class="full-btn">Command samjho</button><pre id="commandResult"></pre>
         </section>
+      </div>
+
+      <div id="page-info" class="page">
+        <div class="create-head">
+          <button id="infoBack" class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0f1b3d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+          <h2 id="infoTitle">Help</h2>
+        </div>
+        <section class="card"><div id="infoBody"></div></section>
+      </div>
+
+      <div id="page-plan" class="page">
+        <div class="plan-topbar">
+          <button id="planBack" class="icon-btn plan-back-btn" aria-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+          <span class="plan-top-crown"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+          <div class="plan-top-text"><h2>Pro Plan</h2><p>Upgrade your plan to unlock more power</p></div>
+        </div>
+
+        <section class="hero plan-hero">
+          <div class="plan-hero-main">
+            <span class="plan-hero-crownbox"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+            <div class="plan-hero-text"><h2>Pro Plan</h2><p class="plan-hero-active">Active Plan</p><p class="plan-hero-sub">You are currently on Pro Plan</p></div>
+            <div class="plan-hero-art" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="76" height="76" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/><circle cx="12" cy="13.5" r="1.4" fill="#7c3aed"/></svg>
+              <span class="plan-pro-pill">PRO</span>
+            </div>
+          </div>
+          <div class="plan-hero-bottom">
+            <span class="plan-hero-cell"><span class="plan-cell-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="plan-cell-text"><small>App Version</small><b class="plan-version">v1.0.0</b></span></span>
+            <span class="plan-hero-divider"></span>
+            <span class="plan-hero-cell"><span class="plan-cell-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span><span class="plan-cell-text"><small>Plan Status</small><b><span class="plan-active-pill">Active</span></b></span></span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><div><h3>Plan Features</h3><p class="muted">Everything included in your Pro Plan</p></div></div>
+          <div class="plan-features-grid">
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#7c3aed"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span>Unlimited Campaigns</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>Multiple WhatsApp Accounts</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#7c3aed"><path d="M3 10v4a1 1 0 0 0 1 1h2.2l3.3 4.2c.6.8 1.9.3 1.9-.7V6.5c0-1-.9-1.5-1.6-.9L6.4 9H4a1 1 0 0 0-1 1z"/><path d="M17.5 8.5a5 5 0 0 1 0 7M20 6a8.5 8.5 0 0 1 0 12" stroke="#7c3aed" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>Bulk Messaging (High Speed)</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="#7c3aed" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="#7c3aed" stroke="none"/></svg></span>Auto Reply (Bot)</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>Message Templates</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></span>Import Contacts (Excel/CSV)</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Detailed Reports &amp; Logs</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span>API &amp; Webhook Integration</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5.2L12 2 4 5.2V12c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg></span>Residential Proxies</span>
+            <span class="feature-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span>Priority Support</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><h3>Your Plan</h3></div>
+          <div class="your-plan-row">
+            <span class="plan-crown"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+            <span class="your-plan-text"><b>Pro Plan <span class="plan-active-pill">Active</span></b><small>Full access to all premium features</small></span>
+            <span class="your-plan-right"><small>Billing</small><b>Self-hosted</b></span>
+          </div>
+          <p class="muted plan-note">Plan aur billing is app me manage nahi hote — ye self-hosted app hai, koi subscription charge nahi hai.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="#7c3aed"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span><div><h3>Need More?</h3><p class="muted">Extend your plan or manage your subscription</p></div></div>
+          <div class="plan-actions">
+            <button id="extendPlanBtn" class="btn-purple plan-action-btn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Extend Plan</button>
+            <button id="billingHistoryBtn" class="plan-outline-btn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>View Billing History</button>
+          </div>
+        </section>
+      </div>
+
+      <div id="page-upgrade" class="page">
+        <div class="plan-topbar">
+          <button id="upgradeBack" class="icon-btn plan-back-btn" aria-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+          <span class="plan-top-crown"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+          <div class="plan-top-text"><h2>Upgrade Subscription</h2><p>Choose a plan and make a secure payment</p></div>
+        </div>
+
+        <section class="hero plan-hero">
+          <div class="plan-hero-main">
+            <span class="plan-hero-crownbox"><svg viewBox="0 0 24 24" width="34" height="34" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+            <div class="plan-hero-text"><h2>Pro Plan</h2><p class="plan-hero-sub">Unlock all premium features and grow your business with WhatsApp automation</p></div>
+            <div class="plan-hero-art" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="76" height="76" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/><circle cx="12" cy="13.5" r="1.4" fill="#7c3aed"/></svg>
+              <span class="plan-pro-pill">PRO</span>
+            </div>
+          </div>
+          <div class="upgrade-minis">
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M18.2 8.5a4 4 0 0 1 0 7M5.8 8.5a4 4 0 0 0 0 7"/><circle cx="12" cy="12" r="3.2"/></svg>Unlimited<br>Campaigns</span>
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Multiple<br>Accounts</span>
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="#fff" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="#fff" stroke="none"/></svg>Auto Reply<br>(Bot)</span>
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Detailed<br>Reports</span>
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>API &amp;<br>Webhook</span>
+            <span class="upgrade-mini"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5.2L12 2 4 5.2V12c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>Priority<br>Support</span>
+          </div>
+        </section>
+
+        <p class="sample-note">Sample prices — is app me abhi koi payment gateway ya billing connected nahi hai. Final price aur payment Devesh bhai confirm karenge; yahan se koi payment nahi liya jata, koi invoice ya expiry generate nahi hoti.</p>
+
+        <div class="choose-head">
+          <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#7c3aed"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>Choose Your Plan</h3>
+          <span class="secure-pill"><svg viewBox="0 0 24 24" width="14" height="14" fill="#7c3aed"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Secure &amp; Instant Activation</span>
+        </div>
+
+        <div class="plan-options">
+          <button class="plan-option" data-price="999"><span class="plan-opt-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="plan-opt-text"><b>1 Month</b><small>Full access to Pro features</small></span><span class="plan-opt-price"><b>₹999</b><small><s>₹1,299</s> <span class="save-pill">Save 23%</span></small></span><span class="plan-radio"></span></button>
+          <button class="plan-option selected" data-price="2499"><span class="popular-badge"><svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z"/></svg>Most Popular</span><span class="plan-opt-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="plan-opt-text"><b>3 Months</b><small>Recommended for growing businesses</small></span><span class="plan-opt-price"><b>₹2,499</b><small><s>₹3,899</s> <span class="save-pill">Save 36%</span></small></span><span class="plan-radio"></span></button>
+          <button class="plan-option" data-price="4499"><span class="plan-opt-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="plan-opt-text"><b>6 Months</b><small>Best value for professionals</small></span><span class="plan-opt-price"><b>₹4,499</b><small><s>₹6,999</s> <span class="save-pill">Save 36%</span></small></span><span class="plan-radio"></span></button>
+          <button class="plan-option" data-price="7999"><span class="plan-opt-icon plan-opt-crown"><svg viewBox="0 0 24 24" width="24" height="24" fill="#f59e0b"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span><span class="plan-opt-text"><b>1 Year</b><small>Maximum savings for long-term use</small></span><span class="plan-opt-price"><b>₹7,999</b><small><s>₹12,999</s> <span class="save-pill">Save 38%</span></small></span><span class="plan-radio"></span></button>
+        </div>
+
+        <section class="current-plan-row">
+          <span class="plan-crown"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fbbf24"><path d="M3 7.5 7.5 11 12 5.5 16.5 11 21 7.5 19.6 16.5H4.4L3 7.5z"/></svg></span>
+          <span class="current-plan-text"><b>Current Plan: Pro Plan <span class="plan-active-pill">Active</span></b><small>Billing: Self-hosted — is app me manage nahi hota</small></span>
+          <button id="upgradeViewDetails" class="plan-outline-btn plan-details-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="#4f2ee8" stroke="none"/></svg>View Details</button>
+        </section>
+
+        <section class="card">
+          <div class="card-head pay-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><div><h3>Payment Method</h3><p class="muted">Choose your preferred payment option</p></div><span class="secure-pay-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="#16a34a"><path d="M12 22s8-3.6 8-10V5.2L12 2 4 5.2V12c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>100% Secure Payment</span></div>
+          <div class="pay-methods">
+            <button class="pay-method selected" data-method="UPI"><span class="pay-method-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><b class="pay-upi">UPI</b><span class="pay-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+            <button class="pay-method" data-method="Debit / Credit Card"><span class="pay-method-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span class="pay-method-label">Debit / Credit<br>Card</span><span class="pay-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+            <button class="pay-method" data-method="Net Banking"><span class="pay-method-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 18h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M2 10l10-6 10 6H2z"/></svg></span><span class="pay-method-label">Net Banking</span><span class="pay-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+            <button class="pay-method" data-method="Wallets"><span class="pay-method-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M20 7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><circle cx="16.5" cy="13.5" r="1" fill="#2f7df6" stroke="none"/></svg></span><span class="pay-method-label">Wallets<small>(PhonePe, Paytm, etc.)</small></span><span class="pay-check"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></button>
+          </div>
+        </section>
+
+        <button id="payNowBtn" class="pay-now-btn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="payNowText">Pay ₹2,499 Now</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+        <p id="payNotice" class="pay-notice" hidden>Payment abhi is app me connected nahi hai — plan lene ke liye Devesh bhai se sampark karein. Koi payment nahi liya gaya hai.</p>
+
+        <div class="trust-row">
+          <span><svg viewBox="0 0 24 24" width="17" height="17" fill="#22a35a"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5L16 9.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Instant Activation</span>
+          <span><svg viewBox="0 0 24 24" width="17" height="17" fill="#22a35a"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5L16 9.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Secure Payment</span>
+          <span><svg viewBox="0 0 24 24" width="17" height="17" fill="#22a35a"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5L16 9.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>GST Invoice</span>
+          <span><svg viewBox="0 0 24 24" width="17" height="17" fill="#22a35a"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.5 2.5L16 9.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>24×7 Support</span>
+        </div>
       </div>
     </main>
 
