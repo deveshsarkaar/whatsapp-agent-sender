@@ -290,8 +290,23 @@
         <button type="button" id="addNewAccount" class="create-campaign-btn">+ Add New WhatsApp Account</button>
         <section class="card">
           <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><div><h3>Add WhatsApp Account</h3><p class="muted">Enter account details and connect</p></div></div>
-          <div class="acct-form-row"><span class="input-icon-wrap"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><input id="profileName" type="text" autocomplete="off" placeholder="Account Name"></span><span class="input-icon-wrap"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><input id="profilePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone (with country code)"></span><button type="button" id="addProfile" class="btn-purple">Add Account</button></div>
-          <p id="addAccountStatus" class="muted" role="status" aria-live="polite"></p>
+          <div class="acct-form">
+            <label class="acct-field" for="profileName">Account Name <span class="req">*</span>
+              <span class="input-icon-wrap"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><input id="profileName" type="text" autocomplete="off" placeholder="Software Hub"></span>
+            </label>
+            <div class="acct-field country-picker-wrap">Country <span class="req">*</span>
+              <button type="button" id="countryPickerBtn" class="country-picker-btn" aria-haspopup="listbox" aria-expanded="false"><span id="countryPickerFlag" class="country-flag">🇮🇳</span><span id="countryPickerLabel">India (+91)</span><span class="country-picker-chevron">▾</span></button>
+              <div id="countryPickerList" class="country-picker-list" hidden>
+                <span class="input-icon-wrap country-search-wrap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="countrySearch" type="text" autocomplete="off" placeholder="Search country (e.g. India, US, UK)"></span>
+                <div id="countryOptions" class="country-options" role="listbox"></div>
+              </div>
+            </div>
+            <label class="acct-field" for="profilePhone">Phone Number <span class="req">*</span>
+              <span class="phone-split-row"><input id="profileDialCode" class="dial-code-input" type="text" value="+91" readonly tabindex="-1" aria-label="Country dial code"><input id="profilePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="89801 69527"></span>
+            </label>
+            <button type="button" id="addProfile" class="btn-purple acct-add-btn">Add Account</button>
+            <p id="addAccountStatus" class="muted" role="status" aria-live="polite">Account will be added. Then use QR Connect or Enter Number Code to link it.</p>
+          </div>
           <div class="acct-proxy-row"><span class="input-icon-wrap proxy-select-wrap"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><select id="profileProxySelect" aria-label="Proxy"><option value="">Random Proxy</option></select></span><button type="button" id="assignProxyBtn" class="assign-proxy-btn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0V8zM12 16v6"/></svg>Assign Proxy to Active Account</button></div>
           <div class="proxy-add-block">
             <button type="button" id="acctAddProxyToggle" class="light-btn proxy-add-toggle">+ Add Proxy</button>

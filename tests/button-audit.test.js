@@ -25,6 +25,23 @@ test('every data-panel value has a matching panel', () => {
   }
 });
 
+test('add account form has a full world country picker', () => {
+  assert.ok(html.includes('id="countryPickerBtn"'), 'no country picker button');
+  assert.ok(html.includes('id="countryPickerList"'), 'no country picker list');
+  assert.ok(html.includes('id="countrySearch"'), 'no country search');
+  assert.ok(html.includes('id="profileDialCode"'), 'no dial code input');
+  assert.ok(html.indexOf('countryPickerBtn') < html.indexOf('countryPickerList'), 'country list must render below the picker button, like WhatsApp');
+  assert.ok(js.includes('function fullProfilePhone'), 'no fullProfilePhone helper');
+  const m = js.match(/const COUNTRIES = \[([\s\S]*?)\n\];/);
+  assert.ok(m, 'no COUNTRIES list');
+  const count = (m[1].match(/\['[A-Z]{2}',/g) || []).length;
+  assert.ok(count >= 190, `only ${count} countries, need the full world list`);
+  for (const name of ['India', 'United States', 'Vatican City', 'Dominican Republic', 'Jamaica']) {
+    assert.ok(m[1].includes(`'${name}'`), `missing country ${name}`);
+  }
+  assert.ok(js.includes('scrollIntoView'), 'picker does not scroll the selected country into view');
+});
+
 test('plan page is reachable from the drawer', () => {
   assert.ok(html.includes('id="drawerPlanBtn"'), 'drawer has no Pro Plan button');
   assert.ok(js.includes("getElementById('drawerPlanBtn')"), 'drawerPlanBtn has no click binding');

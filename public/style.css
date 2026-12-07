@@ -463,6 +463,31 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
 .hero-link-circle{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);display:grid;place-items:center;flex:0 0 auto}
 .hero-wa-add{position:absolute;top:0;right:2px;width:60px;height:66px;border-radius:14px;background:linear-gradient(150deg,#22c55e,#16a34a);border:2px solid rgba(255,255,255,.55);transform:rotate(6deg);display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.35)}
 .hero-wa-plus{position:absolute;right:-8px;bottom:-8px;width:30px;height:30px;border-radius:50%;background:#ede9fe;border:3px solid #fff;color:#4f2ee8;display:grid;place-items:center;font-size:19px;font-weight:900;line-height:1}
+.acct-form{display:flex;flex-direction:column;gap:14px}
+.acct-field{display:block;font-size:14px;font-weight:700;color:#0f1b3d}
+.acct-field .req{color:#dc2626}
+.acct-field .input-icon-wrap{margin-top:7px;width:100%}
+.acct-field .country-picker-btn{margin-top:7px}
+.acct-field .phone-split-row{margin-top:7px}
+.country-picker-btn{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1.5px solid #dbe2f1;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:600;color:#0f1b3d;text-align:left}
+.country-picker-btn .country-flag{font-size:20px;line-height:1}
+.country-picker-btn #countryPickerLabel{flex:1;min-width:0}
+.country-picker-chevron{color:#6b7280;font-size:14px}
+.country-picker-list{margin-top:6px;background:#fff;border:1.5px solid #dbe2f1;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(16,24,64,.12)}
+.country-search-wrap{border:0;border-bottom:1px solid #eef0f7;border-radius:0}
+.country-options{max-height:248px;overflow-y:auto}
+.country-option{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:0;border-bottom:1px solid #f3f4f8;padding:11px 14px;font-size:15px;color:#0f1b3d;text-align:left;min-height:44px}
+.country-option:last-child{border-bottom:0}
+.country-option .country-flag{font-size:19px;line-height:1}
+.country-option .country-name{flex:1;min-width:0}
+.country-option .country-dial{color:#6b7280;white-space:nowrap}
+.country-option.selected{background:#ede9fe;font-weight:700}
+.country-option .country-check{color:#4f2ee8;font-weight:800}
+.country-empty{padding:14px;color:#6b7280;font-size:14px;text-align:center}
+.phone-split-row{display:flex;gap:8px}
+.dial-code-input{flex:0 0 84px;text-align:center;font-weight:700;padding-left:6px;padding-right:6px}
+.phone-split-row #profilePhone{flex:1;min-width:0}
+.acct-add-btn{width:100%}
 .acct-form-row{display:grid;grid-template-columns:1fr 1.15fr auto;gap:9px;align-items:stretch}
 .acct-form-row .btn-purple{white-space:nowrap;padding:12px 12px;font-size:13.5px}
 .input-icon-wrap{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #c9d8f2;border-radius:10px;padding:0 11px;min-width:0}
