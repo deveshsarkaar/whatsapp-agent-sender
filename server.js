@@ -6,7 +6,9 @@ const { sendToRecipients } = require('./src/sender');
 const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText, normalizeSenderId, extractSenderIdsFromText, extractSenderIdsFromWorkbookBuffer, extractSenderIdsFromCsvText } = require('./src/phone');
 const { parseCommand } = require('./src/commandParser');
 const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/proxies');
-const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays } = require('./src/groupTools');
+const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays, listCommunities, getCommunityMembers } = require('./src/groupTools');
+const { saveMedia, mediaToMessageMedia } = require('./src/media');
+const { listOptOuts, addOptOut, removeOptOut } = require('./src/optouts');
 const { readJson, writeJson, appendLog } = require('./src/store');
 const { getAntiBan, normalizeAntiBan } = require('./src/antiBan');
 const { generateVariants } = require('./src/variants');
@@ -28,7 +30,9 @@ function publicRun(run) {
     : null;
   return {
     id: run.id, kind: run.kind, profileId: run.profileId, status: run.status,
-    sent: run.sent, total: run.total, nextInSec, nextKind: run.nextKind,
+    sent: run.sent, failed: run.failed || 0, uncertain: run.uncertain || 0,
+    total: run.total, nextInSec, nextKind: run.nextKind,
+    paused: Boolean(run.paused),
     minDelaySec: run.minDelaySec, maxDelaySec: run.maxDelaySec,
     startedAt: run.startedAt, finishedAt: run.finishedAt
   };
@@ -79,7 +83,7 @@ function writeProxies(proxies) {
   return proxies;
 }
 
-async function runSend({ profileId, message, groupIds = [], numbers = [], senderIds = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0 }) {
+async function runSend({ profileId, message, groupIds = [], numbers = [], senderIds = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0, mediaId = null, greetingEnabled = true, footerEnabled = false }) {
   if (!profileId) throw new Error('Profile required');
   if (!message) throw new Error('Message required');
   const recipients = [
@@ -96,7 +100,13 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
   // (variantCount > 0) and no explicit variant list was supplied.
   const variantList = Array.isArray(variants) && variants.length
     ? variants
-    : (Number(variantCount) > 0 ? generateVariants(message, variantCount).variants : null);
+    : (Number(variantCount) > 0 ? generateVariants(message, variantCount, { greeting: greetingEnabled !== false, footer: footerEnabled === true }).variants : null);
+  // Media attachment: the message text is sent as its caption.
+  const messageMedia = mediaId ? mediaToMessageMedia(mediaId) : null;
+  if (mediaId && !messageMedia) throw new Error('Attached file is no longer available — attach it again');
+  const media = messageMedia ? { messageMedia } : null;
+  // Opt-out list: these people are never messaged, in any run.
+  const optOuts = listOptOuts();
   const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
   // Live Delay Timer: register this run so the dashboard can show the
   // countdown and the user can change the delay while it is running.
@@ -104,13 +114,15 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
   // mid-run change applies to the messages not sent yet.
   const run = {
     id: `run-${Date.now()}-${Math.floor(Math.random() * 10000)}`, kind: 'send', profileId,
-    status: 'running', sent: 0, total: recipients.length, nextAt: null, nextKind: null,
+    status: 'running', sent: 0, failed: 0, uncertain: 0, total: recipients.length, nextAt: null, nextKind: null,
     minDelaySec: antiBan.minDelaySec, maxDelaySec: antiBan.maxDelaySec,
-    delayOverride: null, startedAt: new Date().toISOString(), finishedAt: null
+    delayOverride: null, paused: false, stopRequested: false,
+    startedAt: new Date().toISOString(), finishedAt: null
   };
   liveRuns.set(run.id, run);
   pruneLiveRuns();
   const readAntiBan = () => run.delayOverride || getAntiBan(readJson('settings.json', {}));
+  const control = { isPaused: () => run.paused, isStopped: () => run.stopRequested };
   const onTick = (tick) => {
     run.sent = tick.sentCount;
     run.nextAt = tick.nextAt;
@@ -119,9 +131,16 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
     run.minDelaySec = current.minDelaySec;
     run.maxDelaySec = current.maxDelaySec;
   };
+  const onResult = (result) => {
+    // 'sent' is already counted by onTick (sentCount is absolute);
+    // only failed/uncertain are counted here so nothing is double-counted.
+    if (result.status === 'failed') run.failed += 1;
+    if (result.status === 'uncertain') run.uncertain += 1;
+  };
   try {
-    const results = await sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId), variants: variantList, readAntiBan, onTick });
-    run.status = 'done';
+    const results = await sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId), variants: variantList, readAntiBan, onTick, control, optOuts, media, onResult });
+    // sendToRecipients returns normally on stop too (results so far).
+    run.status = run.stopRequested ? 'stopped' : 'done';
     run.finishedAt = new Date().toISOString();
     run.nextAt = null;
     return { results, runId: run.id };
@@ -422,9 +441,9 @@ app.post('/api/upload-numbers', upload.single('file'), (req, res) => {
 app.post('/api/variants', (req, res) => {
   // Preview the bulk variants before sending: { message, count } ->
   // { variants, requested, generated }.
-  const { message, count } = req.body || {};
+  const { message, count, greetingEnabled, footerEnabled } = req.body || {};
   if (!String(message || '').trim()) return res.status(400).json({ error: 'Enter a message first' });
-  res.json(generateVariants(message, count));
+  res.json(generateVariants(message, count, { greeting: greetingEnabled !== false, footer: footerEnabled === true }));
 });
 
 app.post('/api/upload-chat-ids', upload.single('file'), (req, res) => {
@@ -463,10 +482,46 @@ app.post('/api/send', async (req, res) => {
       maxRecipients: req.body.maxRecipients,
       antiBan: req.body.antiBan,
       variants: req.body.variants,
-      variantCount: req.body.variantCount
+      variantCount: req.body.variantCount,
+      mediaId: req.body.mediaId || null,
+      greetingEnabled: req.body.greetingEnabled !== false,
+      footerEnabled: req.body.footerEnabled === true
     });
     res.json({ results, runId });
   } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+
+// --- Communities ---
+// The connected number's joined communities, auto-fetched from its own
+// chats: announcement group + subgroups, selectable one by one or all.
+app.get('/api/communities', async (req, res) => {
+  try { res.json(await listCommunities(manager, activeProfileId(req))); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+// Member Chat IDs of the selected communities, in the same columns as
+// the extension's export: Name, Number, ChatID, Source, ParticipantRole.
+// A member's number stays empty unless WhatsApp exposes a real phone
+// number for them — a Chat ID's digits are never treated as a number.
+app.post('/api/communities/members', async (req, res) => {
+  try { res.json(await getCommunityMembers(manager, activeProfileId(req), req.body.communityIds || [])); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+// --- Media attachments ---
+app.post('/api/upload-media', upload.single('file'), (req, res) => {
+  try {
+    if (!req.file) throw new Error('Choose an image or a file first');
+    res.json(saveMedia(req.file.buffer, req.file.originalname, req.file.mimetype));
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+// --- Opt-out list ---
+app.get('/api/optouts', (req, res) => { res.json({ optOuts: listOptOuts() }); });
+app.post('/api/optouts', (req, res) => {
+  try { res.json(addOptOut(req.body.value)); } catch (error) { res.status(400).json({ error: error.message }); }
+});
+app.delete('/api/optouts/:value', (req, res) => {
+  try { res.json(removeOptOut(decodeURIComponent(req.params.value))); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 // --- Live Delay Timer ---
@@ -494,6 +549,34 @@ app.post('/api/runs/:id/delay', (req, res) => {
   const settings = readJson('settings.json', {});
   settings.antiBan = merged;
   writeJson('settings.json', settings);
+  res.json(publicRun(run));
+});
+
+// Pause / resume / stop a running send. A stop never waits out a
+// long delay first — the loop checks between every message and inside
+// every wait, and returns the results gathered so far.
+app.post('/api/runs/:id/pause', (req, res) => {
+  const run = liveRuns.get(req.params.id);
+  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
+  run.paused = true;
+  run.nextAt = null;
+  run.nextKind = 'paused';
+  res.json(publicRun(run));
+});
+app.post('/api/runs/:id/resume', (req, res) => {
+  const run = liveRuns.get(req.params.id);
+  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
+  run.paused = false;
+  res.json(publicRun(run));
+});
+app.post('/api/runs/:id/stop', (req, res) => {
+  const run = liveRuns.get(req.params.id);
+  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
+  run.stopRequested = true;
+  run.paused = false;
   res.json(publicRun(run));
 });
 
@@ -588,7 +671,10 @@ app.post('/api/schedules', (req, res) => {
       maxRecipients: req.body.maxRecipients,
       antiBan: req.body.antiBan ? normalizeAntiBan(req.body.antiBan) : undefined,
       variants: req.body.variants,
-      variantCount: req.body.variantCount
+      variantCount: req.body.variantCount,
+      mediaId: req.body.mediaId || null,
+      greetingEnabled: req.body.greetingEnabled !== false,
+      footerEnabled: req.body.footerEnabled === true
     },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()

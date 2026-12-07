@@ -98,13 +98,16 @@
             <span class="badge running" id="liveTimerStatus">Running</span>
           </div>
           <p class="muted" id="liveTimerProgress">Sent 0 of 0</p>
+          <p class="muted" id="liveTimerCounts" hidden>Failed 0 · Uncertain 0</p>
           <div class="live-countdown"><b id="liveTimerCount">—</b><span id="liveTimerKind">Next message in</span></div>
           <div class="grid2">
             <label>Delay between messages — min (seconds)<input id="liveMinDelay" type="number" min="0" max="3600"></label>
             <label>Delay between messages — max (seconds)<input id="liveMaxDelay" type="number" min="0" max="3600"></label>
           </div>
           <button id="liveApplyDelay" class="btn-purple">Apply Delay</button>
-          <p class="muted">Changing the delay affects only the messages not sent yet. It does not speed up a message already sending, and it does not change the proxy or IP.</p>
+          <div class="row"><button id="livePauseBtn" type="button" class="light-btn">Pause</button><button id="liveResumeBtn" type="button" class="light-btn" hidden>Resume</button><button id="liveStopBtn" type="button" class="danger">Stop</button></div>
+          <label class="check"><input id="liveSound" type="checkbox" checked> Play a sound when the send finishes</label>
+          <p class="muted">Changing the delay affects only the messages not sent yet. It does not speed up a message already sending, and it does not change the proxy or IP. Pause holds the send between messages; Stop ends it and keeps what was already sent.</p>
         </section>
 
         <section class="accounts-section">
@@ -324,13 +327,17 @@
         <section class="card">
           <div class="step-head"><span class="step">2</span><div><h2>Compose Message</h2><p>Type your WhatsApp message here</p></div></div>
           <textarea id="message" rows="5" placeholder="Enter your message..."></textarea>
+          <div class="row"><input id="mediaFileInput" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"><button id="uploadMediaBtn" type="button" class="light-btn">Attach image / file</button><button id="removeMediaBtn" type="button" class="light-btn" hidden>Remove attachment</button></div>
+          <div id="mediaPreview" class="muted"></div>
           <div class="grid2"><label>Message Delay (seconds)<input id="delaySeconds" type="number" value="5"></label><label>Random Delay (seconds)<input id="randomDelaySeconds" type="number" value="10"></label></div>
           <input id="delayMs" type="hidden" value="5000">
           <div class="grid2"><label>Max recipients (0 = unlimited)<input id="maxRecipients" type="number" value="0" min="0"></label><label class="check"><input id="dryRun" type="checkbox"> Dry run</label></div>
           <h3 style="margin-top:14px">Bulk Message Variants</h3>
-          <p class="muted">One message becomes many wordings — each person gets a different version, so bulk text does not look like spam. Same meaning, different words: greeting, synonyms and closer change. Preview them before sending.</p>
+          <p class="muted">One message becomes many wordings — each person gets a different version, so bulk text does not look like spam. Same meaning, different words: greeting, synonyms and closer change. Preview them before sending. Write {name} in your message to use each person's name when it is known (for example from a community export).</p>
           <div class="row"><label>Variants to generate<input id="variantCount" type="number" value="50" min="1" max="500"></label><button id="generateVariantsBtn" type="button" class="light-btn">Generate Variants</button></div>
           <label class="check"><input id="useVariants" type="checkbox" checked> Use a different variant for each person when sending</label>
+          <label class="check"><input id="useGreeting" type="checkbox" checked> Add a time-based greeting (Good morning / afternoon / evening)</label>
+          <label class="check"><input id="useFooter" type="checkbox"> Add a footer quote line (a different quote per person)</label>
           <div id="variantsPreview" class="muted"></div>
         </section>
 
@@ -355,6 +362,7 @@
           <div class="row"><label>Repeat minutes<input id="intervalMinutes" type="number" value="120"></label><button id="startSchedule">Turn Schedule ON</button></div>
         </section>
         <div class="two-btns"><button id="senderSaveTemplate" class="light-btn">Save as Template</button><button id="sendNow" class="start-sending">➤ Send Now</button></div>
+        <div class="two-btns"><button id="testFirstBtn" type="button" class="light-btn">Send test to first recipient</button><button id="retryFailedBtn" type="button" class="light-btn" hidden>Retry failed</button><button id="downloadFailedBtn" type="button" class="light-btn" hidden>Download failed list</button></div>
       </div>
 
       <div id="page-contacts" class="page">
@@ -389,6 +397,12 @@
         <div id="contact-groups" class="contact-tab active">
           <div class="two-btns contact-load-btns"><button id="loadTargets">My groups / communities / channels</button><button id="loadGroups" class="light-btn">All groups</button></div>
           <div id="targets"></div><div id="groups"></div>
+          <h3 style="margin-top:14px">Communities</h3>
+          <p class="muted">Communities joined on the connected WhatsApp load automatically. Select one or more communities, or Select All, then export their members' Chat IDs — even when their phone numbers are not known.</p>
+          <div class="row"><label class="check"><input id="communitySelectAll" type="checkbox"> Select All</label><button id="loadCommunities" type="button" class="light-btn">Refresh Communities</button></div>
+          <div id="communities"></div>
+          <div class="row"><button id="exportCommunityChatIds" type="button">Export Chat IDs</button><button id="sendCommunityChatIds" type="button" class="light-btn" hidden>Send to these Chat IDs</button></div>
+          <div id="communityExportPreview" class="muted"></div>
           <div id="contactsEmpty" class="card contacts-empty">
             <div class="empty-state">
               <span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span>
@@ -481,6 +495,7 @@
           <button id="openAccounts"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span><span class="menu-text">WhatsApp Accounts<small>Manage multiple WhatsApp connections</small></span><span class="menu-chevron">&rsaquo;</span></button>
           <button data-panel="templatesPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="menu-text">Message Templates<small>Create and edit reusable templates</small></span><span class="menu-chevron">&rsaquo;</span></button>
           <button data-panel="sendingPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="#7c3aed"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="menu-text">Sending Settings<small>Speed, delay, retry and behavior</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="optOutPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></span><span class="menu-text">Opt-Out List<small>People who must never be messaged again</small></span><span class="menu-chevron">&rsaquo;</span></button>
           <button data-panel="autoReplyPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="#7c3aed" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="#7c3aed" stroke="none"/></svg></span><span class="menu-text">Auto Reply (Bot)<small>Set auto replies for incoming messages</small></span><span class="menu-chevron">&rsaquo;</span></button>
           <button data-panel="webhookPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><span class="menu-text">Webhook &amp; API<small>Integrate with your own apps/workflows</small></span><span class="menu-chevron">&rsaquo;</span></button>
           <button data-panel="proxiesPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="menu-text">Residential Proxies<small>Use different IP locations for each account</small></span><span class="menu-chevron">&rsaquo;</span></button>
@@ -520,9 +535,17 @@
           <div class="grid2"><label>Break after each batch — min (seconds)<input id="antiBanBreakMin" type="number" value="300" min="0"></label><label>Break after each batch — max (seconds)<input id="antiBanBreakMax" type="number" value="900" min="0"></label></div>
           <label class="check"><input id="antiBanTyping" type="checkbox" checked> Typing simulation (show "typing..." before sending)</label>
           <label class="check"><input id="antiBanVariation" type="checkbox" checked> Message variation — expand {A|B} differently for each person</label>
+          <div class="grid2"><label>Retry attempts after a failed send (0–3)<input id="antiBanRetryAttempts" type="number" value="1" min="0" max="3"></label><label>First retry delay (seconds)<input id="antiBanRetryDelay" type="number" value="4" min="1" max="120"></label></div>
+          <p class="muted">Retries use exponential backoff (delay doubles each time, jittered, capped at 2 minutes). Timeouts and network errors are never retried — the message may already have been accepted — and permanent errors (chat not found, not registered, blocked) are never retried either. Those are reported as Uncertain / Failed instead.</p>
           <label class="check"><input id="antiBanRotateFp" type="checkbox"> Rotate browser fingerprint on reconnect (new device look each reconnect)</label>
           <p class="muted">Proxy rotation already happens on reconnect when more than one enabled residential proxy exists — a live send cannot change its IP mid-run without dropping the WhatsApp session. Assign a different proxy per account in WhatsApp Accounts.</p>
           <button id="saveAntiBanBtn" class="full-btn">Save Anti-Ban Settings</button>
+        </section>
+
+        <section id="optOutPanel" class="card panel"><h2>Opt-Out List</h2>
+          <p class="muted">People on this list are never messaged again, in any send. Add a phone number or a Chat ID (…@lid).</p>
+          <div class="row"><input id="optOutValue" placeholder="Phone number or Chat ID"><button id="addOptOutBtn">Add to Opt-Out List</button></div>
+          <div id="optOuts"></div>
         </section>
 
         <section id="autoReplyPanel" class="card panel"><h2>Auto Reply (Bot)</h2>

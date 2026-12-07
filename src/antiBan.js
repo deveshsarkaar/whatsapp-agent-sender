@@ -27,6 +27,14 @@ const DEFAULT_ANTI_BAN = Object.freeze({
   typingSimulation: true,
   // Expand {option A|option B} in the message differently each time.
   messageVariation: true,
+  // Retry a failed send: attempts after the first try (0–3), with an
+  // exponential backoff starting at retryDelaySec (jittered, capped at
+  // 120s). Timeouts and network errors are never retried — the message
+  // may already have been accepted, so retrying could duplicate it.
+  // Permanent errors (chat not found, not registered, blocked) are
+  // never retried either.
+  retryAttempts: 1,
+  retryDelaySec: 4,
   // Generate a fresh browser fingerprint on every reconnect (instead of
   // the stable per-profile fingerprint). Only takes effect on reconnect.
   // Note: proxy rotation already happens on reconnect when more than one
@@ -58,6 +66,8 @@ function normalizeAntiBan(input) {
     dailyLimit: clampInt(raw.dailyLimit, DEFAULT_ANTI_BAN.dailyLimit, 0, 1000000),
     typingSimulation: raw.typingSimulation !== false,
     messageVariation: raw.messageVariation !== false,
+    retryAttempts: clampInt(raw.retryAttempts, DEFAULT_ANTI_BAN.retryAttempts, 0, 3),
+    retryDelaySec: clampInt(raw.retryDelaySec, DEFAULT_ANTI_BAN.retryDelaySec, 1, 120),
     rotateFingerprintOnReconnect: raw.rotateFingerprintOnReconnect === true
   };
 }
@@ -87,11 +97,14 @@ function randomBatchBreakMs(antiBan, randomFn = Math.random) {
 }
 
 // Expand one {a|b|c} spintax group per occurrence, picking randomly.
-// Text without spintax is returned unchanged.
+// Text without spintax is returned unchanged. Only groups containing '|'
+// are expanded: a lone {name} is a personalisation placeholder for the
+// sender, not spintax, and is left exactly as-is.
 function applyVariation(message, antiBan, randomFn = Math.random) {
   const text = String(message || '');
   if (!antiBan || antiBan.enabled === false || antiBan.messageVariation === false) return text;
   return text.replace(/\{([^{}]+)\}/g, (_match, group) => {
+    if (!String(group).includes('|')) return _match;
     const options = String(group).split('|').map((s) => s.trim()).filter(Boolean);
     if (!options.length) return '';
     return options[Math.floor(randomFn() * options.length)];

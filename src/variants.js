@@ -10,12 +10,67 @@
 // expanded first. This is a local word-swap engine, not an AI paraphraser:
 // if a message has almost no swappable words, fewer unique variants are
 // possible and generateVariants reports how many it actually made.
+//
+// Greetings and footer quotes come from the same phrase libraries the
+// WhatsApp Bulk Sender extension ships (assets/greetings.json —
+// time-based Good morning/afternoon/evening/night pools plus a general
+// pool — and assets/footer-lines.txt, 1,794 quote lines). A time-based
+// greeting is prepended when the message does not start with one; a
+// footer quote is appended from a shuffled cycle (no quote repeats until
+// every line has been used once). Both are toggles: greeting on by
+// default, footer off by default.
 
+const fs = require('fs');
+const path = require('path');
 const { applyVariation } = require('./antiBan');
 
 const GREETINGS = ['Hello', 'Hi', 'Hey', 'Namaste', 'Hello there'];
 const CLOSERS = ['', 'Thanks!', 'Thank you!', 'Regards', 'Thanks for reading!'];
 const TRAILING_EMOJI = ['', '', '🔥', '✅', '👉', '📲'];
+
+// Phrase libraries, loaded once from assets/ (bundled with the repo).
+// Fall back to the small built-in lists if the files are missing.
+let greetingLibrary = null;
+let footerLines = [];
+function loadLibraries() {
+  if (greetingLibrary) return;
+  try {
+    greetingLibrary = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'greetings.json'), 'utf8'));
+  } catch { greetingLibrary = { time_based: {}, general: GREETINGS }; }
+  try {
+    footerLines = fs.readFileSync(path.join(__dirname, '..', 'assets', 'footer-lines.txt'), 'utf8')
+      .split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  } catch { footerLines = []; }
+}
+loadLibraries();
+
+// Time-of-day greeting: morning 05–12, afternoon 12–17, evening 17–21,
+// night otherwise. Picks from that pool, falling back to the general pool.
+function timeGreeting(date = new Date(), randomFn = Math.random) {
+  loadLibraries();
+  const hour = date.getHours();
+  const period = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 21 ? 'evening' : 'night';
+  const pool = (greetingLibrary.time_based && greetingLibrary.time_based[period]) || greetingLibrary.general || GREETINGS;
+  return pool[Math.floor(randomFn() * pool.length)];
+}
+
+// A shuffled footer cycle: every quote line is used once before any
+// repeats, so a bulk run never sends the same footer twice in a row.
+function newFooterCycle(randomFn = Math.random) {
+  loadLibraries();
+  const cycle = footerLines.slice();
+  for (let i = cycle.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    [cycle[i], cycle[j]] = [cycle[j], cycle[i]];
+  }
+  return { cycle, index: 0 };
+}
+function nextFooter(cycleState) {
+  if (!cycleState || !cycleState.cycle.length) return '';
+  const line = cycleState.cycle[cycleState.index % cycleState.cycle.length];
+  cycleState.index += 1;
+  return line;
+}
 
 // Meaning-preserving swaps only. Keys are matched case-insensitively as
 // whole words; the replacement keeps the original capitalisation.
@@ -81,14 +136,15 @@ function swapSynonyms(text, randomFn) {
   return out;
 }
 
-function oneVariant(base, randomFn) {
+function oneVariant(base, randomFn, options = {}) {
   let text = applyVariation(base, { enabled: true, messageVariation: true }, randomFn);
   text = swapSynonyms(text, randomFn);
-  // Greeting: prepend a random greeting when the message does not start
-  // with one already.
+  // Greeting: prepend a time-based greeting when the message does not
+  // start with one already. {name} is left for the sender to replace
+  // per recipient — it is not a greeting and is never expanded here.
   const startsWithGreeting = /^(hello|hi|hey|namaste|dear)\b/i.test(text);
-  if (!startsWithGreeting && randomFn() < 0.7) {
-    text = `${GREETINGS[Math.floor(randomFn() * GREETINGS.length)]}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (!startsWithGreeting && options.greeting !== false && randomFn() < 0.7) {
+    text = `${timeGreeting(options.date, randomFn)}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   }
   // Closer: append a random closer sometimes.
   const closer = CLOSERS[Math.floor(randomFn() * CLOSERS.length)];
@@ -96,21 +152,32 @@ function oneVariant(base, randomFn) {
   // Trailing emoji sometimes.
   const emoji = TRAILING_EMOJI[Math.floor(randomFn() * TRAILING_EMOJI.length)];
   if (emoji) text = `${text} ${emoji}`;
+  // Footer quote: one line from the shuffled cycle, when enabled.
+  if (options.footer === true && options.footerCycle) {
+    const line = nextFooter(options.footerCycle);
+    if (line) text = `${text}\n${line}`;
+  }
   return text;
 }
 
 // Build up to `count` unique variants of `message`. Returns
 // { variants, requested, generated }. If the message has too few
 // swappable words, generated < requested — the caller shows that number.
-function generateVariants(message, count = 50, randomFn = Math.random) {
+// Third argument is either a random function (old callers) or an options
+// object { randomFn, greeting, footer, date }: greeting defaults on,
+// footer defaults off.
+function generateVariants(message, count = 50, randomOrOptions = Math.random) {
+  const options = typeof randomOrOptions === 'function' ? { randomFn: randomOrOptions } : (randomOrOptions || {});
+  const randomFn = options.randomFn || Math.random;
   const base = String(message || '').trim();
   const requested = Math.max(1, Math.min(500, Number(count) || 50));
   if (!base) return { variants: [], requested, generated: 0 };
+  const footerCycle = options.footer === true ? newFooterCycle(randomFn) : null;
   const seen = new Set();
   const variants = [];
   const maxAttempts = requested * 60;
   for (let i = 0; i < maxAttempts && variants.length < requested; i += 1) {
-    const v = oneVariant(base, randomFn);
+    const v = oneVariant(base, randomFn, { ...options, footerCycle });
     if (!seen.has(v)) {
       seen.add(v);
       variants.push(v);
@@ -131,4 +198,4 @@ function shuffled(variants, randomFn = Math.random) {
   return arr;
 }
 
-module.exports = { SYNONYMS, GREETINGS, CLOSERS, generateVariants, shuffled, swapSynonyms };
+module.exports = { SYNONYMS, GREETINGS, CLOSERS, generateVariants, shuffled, swapSynonyms, timeGreeting, newFooterCycle, nextFooter, loadLibraries };

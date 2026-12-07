@@ -11,6 +11,11 @@ let lastConnectHtml = '';
 let refreshTimer = null;
 let lastConnectedProfileId = null;
 let liveRunId = null;
+let uploadedMedia = null; // { mediaId, filename, mimetype, type, size }
+let lastSendResults = []; // results of the latest send, for Retry failed / Download failed list
+let communityChatIds = []; // Chat IDs exported from selected communities
+let communityRows = [];
+let liveWasRunning = false; // beep only when a run we watched finishes
 let liveNextAt = 0;
 let liveNextKind = 'delay';
 function isConnected(profile) {
@@ -88,6 +93,9 @@ function payload() {
     maxRecipients: Number(document.getElementById('maxRecipients').value),
     dryRun: document.getElementById('dryRun').checked,
     variantCount: document.getElementById('useVariants')?.checked ? Number(document.getElementById('variantCount')?.value || 50) : 0,
+    mediaId: uploadedMedia ? uploadedMedia.mediaId : null,
+    greetingEnabled: document.getElementById('useGreeting')?.checked !== false,
+    footerEnabled: document.getElementById('useFooter')?.checked === true,
     // Only reuse the previewed variants when the message has not changed
     // since they were generated; otherwise the server regenerates them.
     variants: (window.generatedVariants && window.generatedVariantsMessage === document.getElementById('message').value) ? window.generatedVariants : null
@@ -239,7 +247,7 @@ function renderLists() {
   const tq = (document.getElementById('templateSearch')?.value || '').toLowerCase();
   document.getElementById('templates').innerHTML = (state.templates || []).filter((t) => `${t.name} ${t.message}`.toLowerCase().includes(tq)).map((t) => `<div class="list-card"><b>${t.name}</b><p>${String(t.message).slice(0, 120)}</p><div class="row"><button onclick="useTemplate('${t.id}')">Use</button><button class="danger" onclick="deleteTemplate('${t.id}')">Delete</button></div></div>`).join('') || 'No templates yet';
   document.getElementById('autoReplies').innerHTML = (state.autoReplies || []).map((r) => `<div class="list-card"><b>${r.keyword}</b> → ${r.reply}<br><small>${r.enabled === false ? 'OFF' : 'ON'}</small><div class="row"><button onclick="toggleAutoReply('${r.id}')">${r.enabled === false ? 'Turn ON' : 'Turn OFF'}</button><button class="danger" onclick="deleteAutoReply('${r.id}')">Delete</button></div></div>`).join('') || 'No auto-reply rules yet';
-  document.getElementById('recipientSummary').textContent = `${selectedGroups().length} groups/channels selected, ${uploadedNumbers.length} uploaded numbers`;
+  document.getElementById('recipientSummary').textContent = `${selectedGroups().length} groups/channels selected, ${uploadedNumbers.length} uploaded numbers, ${(uploadedSenderIds || []).length} Chat IDs`;
 }
 function renderProxies() {
   const box = document.getElementById('proxies');
@@ -417,6 +425,8 @@ async function refresh() {
     setVal('antiBanBatchSize', ab.batchSize); setVal('antiBanDailyLimit', ab.dailyLimit);
     setVal('antiBanBreakMin', ab.batchBreakMinSec); setVal('antiBanBreakMax', ab.batchBreakMaxSec);
     setChk('antiBanTyping', ab.typingSimulation); setChk('antiBanVariation', ab.messageVariation); setChk('antiBanRotateFp', ab.rotateFingerprintOnReconnect);
+    setVal('antiBanRetryAttempts', ab.retryAttempts); setVal('antiBanRetryDelay', ab.retryDelaySec);
+    loadOptOuts().catch(() => {});
     settingsLoaded = true;
   }
   renderCampaigns(); renderLogs(); renderLists(); renderDashboard();
@@ -443,8 +453,23 @@ async function refreshLiveTimer() {
   if (!last) { card.hidden = true; liveRunId = null; liveNextAt = 0; return; }
   card.hidden = false;
   liveRunId = last.id;
-  document.getElementById('liveTimerStatus').textContent = last.status === 'running' ? 'Running' : last.status === 'done' ? 'Finished' : 'Failed';
+  const statusText = last.status === 'running' ? (last.paused ? 'Paused' : 'Running') : last.status === 'done' ? 'Finished' : last.status === 'stopped' ? 'Stopped' : 'Failed';
+  document.getElementById('liveTimerStatus').textContent = statusText;
   document.getElementById('liveTimerProgress').textContent = `Sent ${last.sent} of ${last.total}`;
+  const countsEl = document.getElementById('liveTimerCounts');
+  if (countsEl) { countsEl.hidden = false; countsEl.textContent = `Failed ${last.failed || 0} · Uncertain ${last.uncertain || 0}`; }
+  const pauseBtn = document.getElementById('livePauseBtn');
+  const resumeBtn = document.getElementById('liveResumeBtn');
+  const stopBtn = document.getElementById('liveStopBtn');
+  if (pauseBtn) pauseBtn.hidden = last.status !== 'running' || last.paused;
+  if (resumeBtn) resumeBtn.hidden = last.status !== 'running' || !last.paused;
+  if (stopBtn) stopBtn.hidden = last.status !== 'running';
+  // Completion beep: only for a run we actually watched running.
+  if (liveWasRunning && last.status !== 'running') {
+    liveWasRunning = false;
+    if (document.getElementById('liveSound')?.checked !== false) playFinishBeep();
+  }
+  if (last.status === 'running') liveWasRunning = true;
   if (last.status === 'running' && last.nextInSec !== null && last.nextInSec !== undefined) {
     liveNextAt = Date.now() + last.nextInSec * 1000;
     liveNextKind = last.nextKind || 'delay';
@@ -465,6 +490,37 @@ setInterval(() => {
   const el = document.getElementById('liveTimerCount');
   if (el) el.textContent = liveCountdownText();
 }, 1000);
+// Short completion beep (Web Audio, no file needed).
+function playFinishBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const beep = (at, freq) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.35);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.4);
+    };
+    beep(0, 880); beep(0.4, 1174);
+  } catch { /* sound is best-effort */ }
+}
+async function controlLiveRun(action) {
+  if (!liveRunId) return;
+  try {
+    await api(`/api/runs/${liveRunId}/${action}`, { method: 'POST' });
+    showToast(action === 'pause' ? 'Send paused — it holds between messages.' : action === 'resume' ? 'Send resumed.' : 'Stopping the send — what was already sent stays sent.');
+    await refreshLiveTimer();
+  } catch (error) { showToast(`Could not ${action} the send: ${error.message}`); }
+}
+document.getElementById('livePauseBtn').onclick = () => controlLiveRun('pause');
+document.getElementById('liveResumeBtn').onclick = () => controlLiveRun('resume');
+document.getElementById('liveStopBtn').onclick = () => controlLiveRun('stop');
 document.getElementById('liveApplyDelay').onclick = async () => {
   if (!liveRunId) return;
   const minDelaySec = Number(document.getElementById('liveMinDelay').value);
@@ -780,7 +836,7 @@ document.getElementById('choiceGroup').onclick = () => { showPage('contacts'); d
 document.getElementById('choiceContacts').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); };
 document.getElementById('choiceUpload').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
 document.querySelectorAll('[data-contact-tab]').forEach((btn) => btn.onclick = () => { document.querySelectorAll('[data-contact-tab]').forEach((b) => b.classList.toggle('active', b === btn)); document.querySelectorAll('.contact-tab').forEach((el) => el.classList.toggle('active', el.id === `contact-${btn.dataset.contactTab}`)); });
-document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); };
+document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); await loadCommunitiesList(); };
 on('contactsEmptySync', 'click', () => document.getElementById('syncGroups')?.click());
 on('groupSearch', 'input', filterContactGroups);
 on('addGroupBtn', 'click', () => { showPage('settings'); showPanel('dataPanel'); showToast('Paste a WhatsApp group link, then tap Check Group Link'); setTimeout(() => document.getElementById('groupLink')?.focus(), 100); });
@@ -829,17 +885,170 @@ async function loadTargetsList() {
   }
   updateContactsEmpty();
 }
+// --- Communities ---
+// The connected number's joined communities load automatically (with the
+// groups list above): announcement group + subgroups, each selectable,
+// plus Select All. Export pulls every member's Chat ID from the selected
+// communities — even members whose phone number is not known.
+async function loadCommunitiesList() {
+  const box = document.getElementById('communities');
+  if (!box) return;
+  box.innerHTML = 'Loading communities...';
+  try {
+    const communities = await api(`/api/communities?profileId=${activeId()}`);
+    if (!communities.length) { box.innerHTML = 'No communities joined on the connected WhatsApp.'; return; }
+    box.innerHTML = communities.map((c) => `<label class="group"><input class="community-check" type="checkbox" value="${c.id}"> ${c.name || c.id} — ${c.subgroups.length} subgroup(s)</label>`).join('');
+  } catch (error) {
+    box.innerHTML = `Communities could not be loaded: ${error.message}. First check that WhatsApp shows Connected, then tap Refresh Communities.`;
+  }
+}
+document.getElementById('loadCommunities').onclick = loadCommunitiesList;
+document.getElementById('communitySelectAll').onchange = (e) => {
+  document.querySelectorAll('.community-check').forEach((el) => { el.checked = e.target.checked; });
+};
+document.getElementById('exportCommunityChatIds').onclick = async () => {
+  const selected = [...document.querySelectorAll('.community-check:checked')].map((el) => el.value);
+  if (!selected.length) { showToast('Select at least one community first'); return; }
+  const preview = document.getElementById('communityExportPreview');
+  preview.textContent = 'Fetching members...';
+  try {
+    const data = await api('/api/communities/members', { method: 'POST', body: JSON.stringify({ communityIds: selected }) });
+    communityRows = data.rows || [];
+    communityChatIds = communityRows.map((r) => r.chatId);
+    const withNames = communityRows.filter((r) => r.name).length;
+    const withNumbers = communityRows.filter((r) => r.number).length;
+    preview.textContent = `${data.count} Chat IDs found from ${selected.length} communit${selected.length === 1 ? 'y' : 'ies'} (${withNames} with names, ${withNumbers} with numbers)${data.truncated ? ' — list capped at 5,000 rows' : ''}. CSV downloaded — or tap "Send to these Chat IDs".`;
+    downloadCsv('whatsapp-community-chat-ids.csv', [['Name', 'Number', 'ChatID', 'Source', 'ParticipantRole'], ...communityRows.map((r) => [r.name, r.number, r.chatId, r.source, r.participantRole])]);
+    document.getElementById('sendCommunityChatIds').hidden = !communityChatIds.length;
+    renderLists();
+  } catch (error) {
+    preview.textContent = `Members could not be fetched: ${error.message}`;
+  }
+};
+document.getElementById('sendCommunityChatIds').onclick = () => {
+  if (!communityChatIds.length) return;
+  uploadedSenderIds = [...new Set([...(uploadedSenderIds || []), ...communityChatIds])];
+  document.getElementById('senderIdsText').value = uploadedSenderIds.join('\n');
+  document.getElementById('senderIdsPreview').textContent = `${uploadedSenderIds.length} Chat IDs ready to message`;
+  showPage('sender');
+  renderLists();
+  showToast(`${communityChatIds.length} community Chat IDs loaded — write your message and tap Send Now.`);
+};
+
+// --- Opt-out list ---
+async function loadOptOuts() {
+  const box = document.getElementById('optOuts');
+  if (!box) return;
+  const data = await api('/api/optouts');
+  const list = data.optOuts || [];
+  box.innerHTML = list.length
+    ? list.map((v) => `<div class="list-card"><b>${v}</b> <button class="danger" onclick="removeOptOut('${v}')">Remove</button></div>`).join('')
+    : '<p class="muted">Nobody is opted out yet.</p>';
+}
+window.removeOptOut = async (value) => {
+  await api(`/api/optouts/${encodeURIComponent(value)}`, { method: 'DELETE' });
+  await loadOptOuts();
+};
+document.getElementById('addOptOutBtn').onclick = async () => {
+  const value = document.getElementById('optOutValue').value.trim();
+  if (!value) { showToast('Enter a phone number or a Chat ID first'); return; }
+  const data = await api('/api/optouts', { method: 'POST', body: JSON.stringify({ value }) });
+  document.getElementById('optOutValue').value = '';
+  showToast(data.added ? `${data.value} will never be messaged again.` : `${data.value} is already on the opt-out list.`);
+  await loadOptOuts();
+};
 document.getElementById('loadGroups').onclick = loadGroupsList;
-document.getElementById('loadTargets').onclick = loadTargetsList;
+document.getElementById('loadTargets').onclick = async () => { await loadTargetsList(); await loadCommunitiesList(); };
 document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Choose a file first'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers found`; renderLists(); };
 document.getElementById('uploadSenderIds').onclick = async () => { const file = document.getElementById('senderIdsFileInput').files[0]; if (!file) { document.getElementById('senderIdsPreview').textContent = 'Choose a file first'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-chat-ids', { method: 'POST', body: form }); const data = await res.json(); uploadedSenderIds = data.senderIds || []; document.getElementById('senderIdsPreview').textContent = `${data.count || 0} Chat IDs found`; renderLists(); };
 document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
 
-document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
+// --- Media attachment ---
+document.getElementById('uploadMediaBtn').onclick = async () => {
+  const file = document.getElementById('mediaFileInput').files[0];
+  if (!file) { document.getElementById('mediaPreview').textContent = 'Choose an image or a file first'; return; }
+  const form = new FormData(); form.append('file', file);
+  const res = await fetch('/api/upload-media', { method: 'POST', body: form });
+  const data = await res.json();
+  if (data.error) { document.getElementById('mediaPreview').textContent = data.error; return; }
+  uploadedMedia = data;
+  document.getElementById('mediaPreview').textContent = `Attached: ${data.filename} (${data.type}, ${(data.size / 1024).toFixed(0)} KB) — your message is sent as its caption.`;
+  document.getElementById('removeMediaBtn').hidden = false;
+};
+document.getElementById('removeMediaBtn').onclick = () => {
+  uploadedMedia = null;
+  document.getElementById('mediaFileInput').value = '';
+  document.getElementById('mediaPreview').textContent = '';
+  document.getElementById('removeMediaBtn').hidden = true;
+};
+
+// --- Retry failed / download failed list ---
+function failedResults() { return (lastSendResults || []).filter((r) => r.status === 'failed'); }
+function updateFailedButtons() {
+  const failed = failedResults();
+  const retryBtn = document.getElementById('retryFailedBtn');
+  const dlBtn = document.getElementById('downloadFailedBtn');
+  if (retryBtn) { retryBtn.hidden = !failed.length; retryBtn.textContent = `Retry failed (${failed.length})`; }
+  if (dlBtn) dlBtn.hidden = !failed.length;
+}
+function downloadCsv(filename, rows) {
+  const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById('testFirstBtn').onclick = async () => {
+  const base = payload();
+  const firstGroup = (base.groupIds || [])[0];
+  const firstNumber = (base.numbers || [])[0] || (base.numbersText || '').split(/[,\n]+/).map((v) => v.trim()).filter(Boolean)[0];
+  const firstChatId = (base.senderIds || [])[0] || (base.senderIdsText || '').split(/[,\n]+/).map((v) => v.trim()).filter(Boolean)[0];
+  if (!firstGroup && !firstNumber && !firstChatId) { showToast('Select at least one recipient first'); return; }
+  const testPayload = { ...base, groupIds: firstGroup ? [firstGroup] : [], numbers: firstNumber ? [firstNumber] : [], numbersText: '', senderIds: firstChatId ? [firstChatId] : [], senderIdsText: '' };
+  const data = await api('/api/send', { method: 'POST', body: JSON.stringify(testPayload) });
+  lastSendResults = data.results || [];
+  updateFailedButtons();
+  const first = (data.results || [])[0];
+  showToast(first?.status === 'sent' ? 'Test message sent to the first recipient.' : `Test send: ${first?.status || 'failed'} — ${first?.reason || ''}`);
+  refresh();
+};
+document.getElementById('retryFailedBtn').onclick = async () => {
+  const failed = failedResults();
+  if (!failed.length) return;
+  const base = payload();
+  const retryPayload = {
+    ...base,
+    groupIds: failed.filter((r) => r.type === 'group').map((r) => r.id),
+    numbers: failed.filter((r) => r.type === 'number').map((r) => r.id),
+    numbersText: '',
+    senderIds: failed.filter((r) => r.type === 'lid').map((r) => r.id),
+    senderIdsText: ''
+  };
+  const data = await api('/api/send', { method: 'POST', body: JSON.stringify(retryPayload) });
+  lastSendResults = data.results || [];
+  updateFailedButtons();
+  showToast(`Retried ${failed.length} failed recipient(s).`);
+  refresh();
+};
+document.getElementById('downloadFailedBtn').onclick = () => {
+  const failed = failedResults();
+  if (!failed.length) return;
+  downloadCsv('whatsapp-failed-recipients.csv', [['chatId', 'label', 'status', 'reason'], ...failed.map((r) => [r.chatId || r.id || '', r.label || '', r.status, r.reason || ''])]);
+};
+
+document.getElementById('sendNow').onclick = async () => {
+  const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) });
+  lastSendResults = data.results || [];
+  updateFailedButtons();
+  document.getElementById('status').textContent = JSON.stringify(data, null, 2);
+  showPage('logs'); refresh();
+};
 document.getElementById('generateVariantsBtn').onclick = async () => {
   const message = document.getElementById('message').value;
   if (!message.trim()) { showToast('Write a message first'); return; }
-  const data = await api('/api/variants', { method: 'POST', body: JSON.stringify({ message, count: Number(document.getElementById('variantCount')?.value || 50) }) });
+  const data = await api('/api/variants', { method: 'POST', body: JSON.stringify({ message, count: Number(document.getElementById('variantCount')?.value || 50), greetingEnabled: document.getElementById('useGreeting')?.checked !== false, footerEnabled: document.getElementById('useFooter')?.checked === true }) });
   window.generatedVariants = data.variants || [];
   window.generatedVariantsMessage = message;
   const preview = document.getElementById('variantsPreview');
@@ -879,6 +1088,8 @@ document.getElementById('saveAntiBanBtn').onclick = async () => {
     batchBreakMinSec: num('antiBanBreakMin', 300), batchBreakMaxSec: num('antiBanBreakMax', 900),
     typingSimulation: document.getElementById('antiBanTyping').checked,
     messageVariation: document.getElementById('antiBanVariation').checked,
+    retryAttempts: num('antiBanRetryAttempts', 1),
+    retryDelaySec: num('antiBanRetryDelay', 4),
     rotateFingerprintOnReconnect: document.getElementById('antiBanRotateFp').checked
   } }) });
   showToast('Anti-ban settings saved');

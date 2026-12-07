@@ -266,4 +266,113 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, option
   return { group: summary, results };
 }
 
-module.exports = { parseInviteCode, generateNumberSeries, inspectGroupLink, addParticipantsBatch, summarizeGroup, summarizeTarget, listTargets, normalizeAddDelays, addDelayWarning, inviteMessageForGroup, resolveGroupInviteLink, isFatalAddError, MIN_ADD_DELAY_MS, DEFAULT_ADD_DELAY_MS, DEFAULT_BATCH_DELAY_MS, MAX_ADD_BATCH_SIZE };
+// --- Communities ---
+// A community is its announcement group plus its subgroups. WhatsApp
+// exposes both as ordinary @g.us chats; the subgroup points back at the
+// announcement group through parentGroupId/communityId. Grouping them
+// here (pure function, tested) is what lets the UI show "your
+// communities" instead of a flat list of groups.
+function groupChatsByCommunity(targets) {
+  const byId = new Map();
+  const ensure = (id, name) => {
+    if (!byId.has(id)) byId.set(id, { id, name: name || null, subgroups: [], memberCount: null });
+    const community = byId.get(id);
+    if (!community.name && name) community.name = name;
+    return community;
+  };
+  for (const target of targets || []) {
+    if (target.type === 'community_announcement') {
+      ensure(target.id, target.name);
+    } else if (target.type === 'community_group' && target.communityId) {
+      ensure(target.communityId, null).subgroups.push(target);
+    }
+  }
+  // A subgroup whose announcement group is not in the chat list still
+  // forms a community (named after its parent id until seen).
+  return [...byId.values()].sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+}
+
+async function listCommunities(manager, profileId) {
+  const targets = await listTargets(manager, profileId, {});
+  return groupChatsByCommunity(targets);
+}
+
+// One export row per community member — the same columns as the
+// extension's export (Name, Number, ChatID, Source, ParticipantRole).
+// The number is filled ONLY when WhatsApp exposes a real phone number
+// for the member: a Chat ID's digits are never treated as a phone
+// number, so @lid members export with an empty number.
+function memberRowFromParticipant(participant, source, contact) {
+  const id = participant?.id?._serialized || participant?.id || null;
+  if (!id) return null;
+  const chatId = String(id);
+  const name = String(contact?.pushname || contact?.name || contact?.verifiedName || '').trim();
+  let number = '';
+  if (/^\d{7,15}@c\.us$/i.test(chatId)) {
+    number = chatId.split('@')[0];
+  } else if (contact?.number) {
+    const digits = String(contact.number).replace(/\D/g, '');
+    if (/^\d{7,15}$/.test(digits)) number = digits;
+  }
+  const role = participant?.isSuperAdmin ? 'Owner' : participant?.isAdmin ? 'Admin' : 'Member';
+  return { name, number, chatId, source: String(source || ''), participantRole: role };
+}
+
+const MAX_COMMUNITY_EXPORT_ROWS = 5000;
+
+// Fetch every member of the selected communities (announcement group +
+// all subgroups), deduped by Chat ID. Names come from a best-effort
+// contact lookup in small batches — a member whose contact cannot be
+// read still exports with their Chat ID and role.
+async function getCommunityMembers(manager, profileId, communityIds) {
+  const client = await manager.ensureReady(profileId);
+  const communities = await listCommunities(manager, profileId);
+  const wanted = new Set((communityIds || []).map(String));
+  const selected = communities.filter((c) => wanted.has(String(c.id)));
+  if (!selected.length) throw new Error('Select at least one community');
+  const byId = new Map();
+  const rows = [];
+  const seen = new Set();
+  for (const community of selected) {
+    const groupIds = [community.id, ...community.subgroups.map((s) => s.id)];
+    const source = `Community: ${community.name || community.id}`;
+    let communityMembers = 0;
+    for (const groupId of groupIds) {
+      let chat = null;
+      try { chat = await client.getChatById(groupId); } catch { /* group unreadable — skip it */ }
+      const participants = Array.isArray(chat?.participants) ? chat.participants : [];
+      // Contact lookups in batches of 10 so a 1,000-member community
+      // does not fire 1,000 lookups at once.
+      for (let offset = 0; offset < participants.length; offset += 10) {
+        const batch = participants.slice(offset, offset + 10);
+        const contacts = await Promise.all(batch.map(async (participant) => {
+          const pid = participant?.id?._serialized || participant?.id;
+          if (!pid || typeof client.getContactById !== 'function') return null;
+          try { return await client.getContactById(pid); } catch { return null; }
+        }));
+        for (let i = 0; i < batch.length; i += 1) {
+          const row = memberRowFromParticipant(batch[i], source, contacts[i]);
+          if (!row) continue;
+          const key = row.chatId.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          rows.push(row);
+          communityMembers += 1;
+          if (rows.length >= MAX_COMMUNITY_EXPORT_ROWS) break;
+        }
+        if (rows.length >= MAX_COMMUNITY_EXPORT_ROWS) break;
+      }
+      if (rows.length >= MAX_COMMUNITY_EXPORT_ROWS) break;
+    }
+    byId.set(community.id, { id: community.id, name: community.name, members: communityMembers });
+    if (rows.length >= MAX_COMMUNITY_EXPORT_ROWS) break;
+  }
+  return {
+    rows,
+    count: rows.length,
+    truncated: rows.length >= MAX_COMMUNITY_EXPORT_ROWS,
+    communities: [...byId.values()]
+  };
+}
+
+module.exports = { parseInviteCode, generateNumberSeries, inspectGroupLink, addParticipantsBatch, summarizeGroup, summarizeTarget, listTargets, normalizeAddDelays, addDelayWarning, inviteMessageForGroup, resolveGroupInviteLink, isFatalAddError, groupChatsByCommunity, listCommunities, memberRowFromParticipant, getCommunityMembers, MAX_COMMUNITY_EXPORT_ROWS, MIN_ADD_DELAY_MS, DEFAULT_ADD_DELAY_MS, DEFAULT_BATCH_DELAY_MS, MAX_ADD_BATCH_SIZE };
