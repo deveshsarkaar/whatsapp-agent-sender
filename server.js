@@ -3,7 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const { WhatsAppManager } = require('./src/whatsappManager');
 const { sendToRecipients } = require('./src/sender');
-const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText } = require('./src/phone');
+const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText, normalizeSenderId, extractSenderIdsFromText, extractSenderIdsFromWorkbookBuffer, extractSenderIdsFromCsvText } = require('./src/phone');
 const { parseCommand } = require('./src/commandParser');
 const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/proxies');
 const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays } = require('./src/groupTools');
@@ -79,12 +79,16 @@ function writeProxies(proxies) {
   return proxies;
 }
 
-async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0 }) {
+async function runSend({ profileId, message, groupIds = [], numbers = [], senderIds = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0 }) {
   if (!profileId) throw new Error('Profile required');
   if (!message) throw new Error('Message required');
   const recipients = [
     ...groupIds.map((id) => ({ type: 'group', id, label: id })),
-    ...numbers.map((number) => ({ type: 'number', id: number, label: number }))
+    ...numbers.map((number) => ({ type: 'number', id: number, label: number })),
+    // Sender IDs (@lid) go through the exact same send pipeline as
+    // numbers — variants, anti-ban delays, batch breaks, typing
+    // simulation, daily limit and the Live Delay Timer all apply.
+    ...senderIds.map((id) => ({ type: 'lid', id, label: id }))
   ];
   if (!recipients.length) throw new Error('No recipients selected');
   const antiBan = antiBanOverride ? normalizeAntiBan(antiBanOverride) : getAntiBan(readJson('settings.json', {}));
@@ -423,14 +427,36 @@ app.post('/api/variants', (req, res) => {
   res.json(generateVariants(message, count));
 });
 
+app.post('/api/upload-sender-ids', upload.single('file'), (req, res) => {
+  // Upload an Excel / CSV / text file of WhatsApp Sender IDs (@lid).
+  // Only explicit ...@lid values are read; plain numbers in the file
+  // are ignored here (use Upload file for numbers instead).
+  try {
+    if (!req.file) throw new Error('File required');
+    const name = req.file.originalname.toLowerCase();
+    const senderIds = name.endsWith('.csv') || name.endsWith('.txt')
+      ? extractSenderIdsFromCsvText(req.file.buffer.toString('utf8'))
+      : extractSenderIdsFromWorkbookBuffer(req.file.buffer);
+    res.json({ count: senderIds.length, senderIds });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
 app.post('/api/send', async (req, res) => {
   try {
     const numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
+    // Sender IDs come from the uploaded list, the Sender IDs box, or
+    // pasted @lid values inside the numbers box.
+    const senderIds = [...new Set([
+      ...(req.body.senderIds || []),
+      ...extractSenderIdsFromText(req.body.senderIdsText || ''),
+      ...extractSenderIdsFromText(req.body.numbersText || '')
+    ])].map(normalizeSenderId).filter(Boolean);
     const { results, runId } = await runSend({
       profileId: activeProfileId(req),
       message: req.body.message,
       groupIds: req.body.groupIds || [],
       numbers,
+      senderIds,
       dryRun: Boolean(req.body.dryRun),
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,
@@ -551,6 +577,11 @@ app.post('/api/schedules', (req, res) => {
       message: req.body.message,
       groupIds: req.body.groupIds || [],
       numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])],
+      senderIds: [...new Set([
+        ...(req.body.senderIds || []),
+        ...extractSenderIdsFromText(req.body.senderIdsText || ''),
+        ...extractSenderIdsFromText(req.body.numbersText || '')
+      ])].map(normalizeSenderId).filter(Boolean),
       dryRun: Boolean(req.body.dryRun),
       delayMs: req.body.delayMs,
       randomDelayMs: req.body.randomDelayMs,

@@ -1,5 +1,6 @@
 let state = { profiles: [], activeProfileId: null, schedules: [], addJobs: [], templates: [], savedLists: [], settings: {}, proxies: [], autoReplies: [], logs: [] };
 let uploadedNumbers = [];
+let uploadedSenderIds = [];
 let campaignFilter = 'all';
 let logFilter = 'all';
 let logTab = 'message';
@@ -80,6 +81,8 @@ function payload() {
     groupIds: selectedGroups(),
     numbersText: document.getElementById('numbersText').value,
     numbers: uploadedNumbers,
+    senderIdsText: document.getElementById('senderIdsText')?.value || '',
+    senderIds: uploadedSenderIds,
     delayMs: Number(document.getElementById('delaySeconds')?.value || 5) * 1000,
     randomDelayMs: Number(document.getElementById('randomDelaySeconds')?.value || 0) * 1000,
     maxRecipients: Number(document.getElementById('maxRecipients').value),
@@ -829,6 +832,7 @@ async function loadTargetsList() {
 document.getElementById('loadGroups').onclick = loadGroupsList;
 document.getElementById('loadTargets').onclick = loadTargetsList;
 document.getElementById('uploadNumbers').onclick = async () => { const file = document.getElementById('fileInput').files[0]; if (!file) { document.getElementById('numbersPreview').textContent = 'Choose a file first'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-numbers', { method: 'POST', body: form }); const data = await res.json(); uploadedNumbers = data.numbers || []; document.getElementById('numbersPreview').textContent = `${data.count || 0} numbers found`; renderLists(); };
+document.getElementById('uploadSenderIds').onclick = async () => { const file = document.getElementById('senderIdsFileInput').files[0]; if (!file) { document.getElementById('senderIdsPreview').textContent = 'Choose a file first'; return; } const form = new FormData(); form.append('file', file); const res = await fetch('/api/upload-sender-ids', { method: 'POST', body: form }); const data = await res.json(); uploadedSenderIds = data.senderIds || []; document.getElementById('senderIdsPreview').textContent = `${data.count || 0} Sender IDs found`; renderLists(); };
 document.getElementById('saveListBtn').onclick = async () => { await api('/api/saved-lists', { method: 'POST', body: JSON.stringify({ name: document.getElementById('savedListName').value || 'Saved list', groupIds: selectedGroups(), numbers: uploadedNumbers, numbersText: document.getElementById('numbersText').value }) }); refresh(); };
 
 document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
