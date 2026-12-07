@@ -126,13 +126,24 @@ function openDrawer() {
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawerOverlay')?.classList.add('open');
 }
+function formatDrawerPhone(value) {
+  const raw = String(value || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (/^91\d{10}$/.test(digits)) return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  if (/^\d{10}$/.test(digits)) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  return raw || 'My Account';
+}
 function renderDrawerUser() {
   const active = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
-  const name = active?.name || 'My Account';
+  const phone = active?.phone || active?.info?.wid?.replace('@c.us', '') || active?.name || 'My Account';
   const nameEl = document.getElementById('drawerUserName');
-  if (nameEl) nameEl.textContent = name;
-  const initEl = document.getElementById('drawerUserInitials');
-  if (initEl) initEl.textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'WA';
+  if (nameEl) nameEl.textContent = formatDrawerPhone(phone);
+  const statusEl = document.getElementById('drawerUserStatus');
+  if (statusEl) {
+    const connected = Boolean(active) && isConnected(active);
+    statusEl.classList.toggle('off', !connected);
+    statusEl.innerHTML = `<i class="status-dot"></i>${connected ? 'Connected' : 'Not connected'}`;
+  }
 }
 let infoReturnPage = 'dashboard';
 function showInfo(title, html) {
@@ -735,6 +746,7 @@ document.getElementById('drawerLogoutBtn').onclick = async () => {
 };
 document.getElementById('drawerOverlay').onclick = closeDrawer;
 document.getElementById('drawerPlanBtn').onclick = () => showPage('plan');
+document.getElementById('drawerPlanCard').onclick = () => showPage('plan');
 document.getElementById('planBack').onclick = () => showPage('dashboard');
 document.getElementById('upgradeBack').onclick = () => showPage('plan');
 document.getElementById('extendPlanBtn').onclick = () => showPage('upgrade');

@@ -30,19 +30,37 @@ p{margin:0}
 .drawer-overlay.open{opacity:1;visibility:visible}
 .drawer{position:fixed;top:0;left:0;width:min(340px,74vw);height:100vh;height:100dvh;background:#fff;z-index:40;box-shadow:8px 0 30px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .25s ease;display:flex;flex-direction:column;overflow:hidden}
 .drawer.open{transform:translateX(0)}
-.drawer-close{position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;min-height:34px;border:0;background:transparent;color:#0f1b3d;font-size:30px;line-height:1;display:grid;place-items:center;padding:0}
-.drawer-header{flex:0 0 auto;margin:44px 16px 0;border-radius:22px;background:linear-gradient(135deg,#3b0a8a 0%,#6d28e8 55%,#9333ea 100%);color:#fff;padding:16px 18px;overflow:hidden}
-.drawer-user-row{position:relative;z-index:1;display:flex;gap:14px;align-items:center}
-.drawer-avatar{width:56px;height:56px;border-radius:50%;background:#fff;color:#4c1d95;display:grid;place-items:center;font-size:23px;font-weight:900;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.drawer-close{position:absolute;top:12px;right:12px;z-index:2;width:34px;height:34px;min-height:34px;border:0;background:transparent;color:#fff;font-size:30px;line-height:1;display:grid;place-items:center;padding:0}
+.drawer-header{flex:0 0 auto;position:relative;background:linear-gradient(155deg,#141b4d 0%,#312e81 45%,#6d28d9 100%);color:#fff;padding:52px 20px 0;overflow:hidden}
+.drawer-user-row{position:relative;z-index:1;display:flex;gap:14px;align-items:center;padding-bottom:30px}
+.drawer-avatar{width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .drawer-user-meta{min-width:0;flex:1}
 .drawer-user-name{font-size:20px;font-weight:800;color:#fff;display:block}
 .drawer-user-name b{font-size:20px}
-.drawer-user-sub{display:block;color:rgba(255,255,255,.92);font-size:14px;margin-top:4px;white-space:nowrap}
-.drawer-menu{flex:1;overflow-y:auto;background:#fff;margin-top:10px;padding-bottom:16px}
-.drawer-item{display:block;width:100%;text-align:left;background:#fff;color:#0f1b3d;border:0;border-bottom:1px solid #eceef4;padding:15px 24px;font-size:19px;font-weight:600}
-.drawer-item:last-child{border-bottom:0}
-.drawer-item.active{font-weight:700}
+.drawer-user-status{display:inline-flex;align-items:center;gap:6px;margin-top:5px;font-size:13px;font-weight:600;color:#4ade80;background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.35);padding:2px 10px;border-radius:999px}
+.drawer-user-status.off{color:#fca5a5;background:rgba(252,165,165,.12);border-color:rgba(252,165,165,.35)}
+.drawer-user-status .status-dot{width:8px;height:8px;border-radius:50%;background:#4ade80}
+.drawer-user-status.off .status-dot{background:#f87171}
+.drawer-user-sub{display:block;color:rgba(255,255,255,.85);font-size:14px;margin-top:6px}
+.drawer-wave{display:block;width:calc(100% + 40px);height:32px;margin:0 -20px -1px}
+.drawer-menu{flex:1;overflow-y:auto;background:#fff;padding:10px 12px 8px}
+.drawer-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;color:#0f1b3d;border:0;border-radius:14px;padding:13px 14px;font-size:18px;font-weight:600}
+.drawer-item + .drawer-item{margin-top:2px}
+.drawer-icon{display:grid;place-items:center;width:24px;height:24px;color:#7c3aed;flex:0 0 auto}
+.drawer-label{flex:1;min-width:0}
+.drawer-chevron{color:#94a3b8;font-size:22px;line-height:1}
+.drawer-item.active{background:linear-gradient(135deg,#7c3aed,#9333ea);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.35)}
+.drawer-item.active .drawer-icon{color:#fff}
+.drawer-item.active .drawer-chevron{color:rgba(255,255,255,.85)}
+.drawer-upgrade{flex:0 0 auto;background:#f97316;color:#fff;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px}
 .drawer-logout{color:#dc2626}
+.drawer-logout .drawer-icon{color:#dc2626}
+.drawer-plan-card{flex:0 0 auto;display:flex;align-items:center;gap:12px;margin:4px 12px 16px;background:#f3e8ff;border:0;border-radius:16px;padding:14px;text-align:left}
+.drawer-plan-icon{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:0 0 auto;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.drawer-plan-meta{flex:1;min-width:0}
+.drawer-plan-meta b{display:block;color:#0f1b3d;font-size:17px}
+.drawer-plan-meta small{color:#64748b;font-size:13px}
+.drawer-plan-card .drawer-chevron{color:#7c3aed}
 
 /* ---------- main / pages ---------- */
 main{padding:0 0 96px}

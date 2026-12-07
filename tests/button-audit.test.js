@@ -28,6 +28,8 @@ test('every data-panel value has a matching panel', () => {
 test('plan page is reachable from the drawer', () => {
   assert.ok(html.includes('id="drawerPlanBtn"'), 'drawer has no Pro Plan button');
   assert.ok(js.includes("getElementById('drawerPlanBtn')"), 'drawerPlanBtn has no click binding');
+  assert.ok(html.includes('id="drawerPlanCard"'), 'drawer has no Pro Plan Active card');
+  assert.ok(js.includes("getElementById('drawerPlanCard')"), 'drawerPlanCard has no click binding');
   assert.ok(html.includes('id="page-plan"'), 'no page-plan');
   assert.ok(html.includes('id="page-upgrade"'), 'no page-upgrade');
 });
