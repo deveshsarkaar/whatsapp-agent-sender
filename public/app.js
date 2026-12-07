@@ -83,12 +83,13 @@ function payload() {
     dryRun: document.getElementById('dryRun').checked
   };
 }
+function on(id, evt, fn) { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); }
+function showToast(msg) { const t = document.getElementById('toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 2600); }
 function showPage(page) {
   document.querySelectorAll('.page').forEach((el) => el.classList.toggle('active', el.id === `page-${page}`));
-  document.querySelectorAll('.bottom-nav button').forEach((el) => el.classList.toggle('active', el.dataset.nav === page));
-  const titles = { dashboard: ['WhatsApp Agent Sender', 'Multi-Account WhatsApp Marketing Platform'], accounts: ['WhatsApp Accounts', 'Add, manage and switch between multiple WhatsApp numbers'], sender: ['WhatsApp Agent Sender', 'Send bulk & automated WhatsApp messages using your own number'], campaigns: ['Campaigns', 'Create, manage and track your WhatsApp campaigns'], contacts: ['Contacts', 'Manage your groups, contacts and audience lists'], logs: ['Logs', 'View message history, delivery status and reports'], settings: ['Settings', 'Configure your WhatsApp sender and preferences'] };
-  document.getElementById('pageTitle').textContent = titles[page][0];
-  document.getElementById('pageSub').textContent = titles[page][1];
+  const navPage = page === 'create' ? 'campaigns' : page;
+  document.querySelectorAll('.bottom-nav button').forEach((el) => el.classList.toggle('active', el.dataset.nav === navPage));
+  /* Top bar stays "WhatsApp Agent / Bulk & Automated Messaging" on every page (per screenshots). */
   document.getElementById('drawer').classList.remove('open');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -104,7 +105,12 @@ function renderCampaigns() {
   const schedules = (state.schedules || []).map((s) => ({ kind: 'schedule', id: s.id, name: s.id, account: profileName(s.payload?.profileId), recipients: (s.payload?.groupIds?.length || 0) + (s.payload?.numbers?.length || 0), status: campaignStatus(s), text: s.payload?.message || '', meta: `Har ${s.intervalMinutes} minute`, progress: s.enabled === false ? 100 : 49 }));
   const jobs = (state.addJobs || []).map((j) => { const invited = (j.results || []).filter((r) => r.status === 'invited').length; return { kind: 'addjob', id: j.id, name: j.id, account: profileName(j.profileId), recipients: j.total || 0, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', text: `Group add: bache ${j.remaining?.length || 0}/${j.total || 0}${invited ? ` · invite bheje ${invited}` : ''}`, meta: `Har ${j.intervalMinutes} minute batch ${j.batchSize}`, progress: j.total ? Math.round(((j.total - (j.remaining?.length || 0)) / j.total) * 100) : 0 }; });
   const all = [...schedules, ...jobs].filter((c) => campaignFilter === 'all' || c.status === campaignFilter);
-  document.getElementById('campaigns').innerHTML = `<div class="campaign-row head"><span>Campaign Name</span><span>Account</span><span>Recipients</span><span>Status</span><span>Progress</span><span>Actions</span></div>` + (all.map((c) => `<div class="campaign-row"><span><b>${c.name}</b><br><small>${String(c.text).slice(0, 60)}</small></span><span>${c.account}</span><span>${c.recipients}</span><span><span class="badge ${c.status}">${c.status}</span></span><span><span class="progress"><i style="width:${c.progress}%"></i></span>${c.progress}%</span><span>${c.status === 'running' ? `<button onclick="${c.kind === 'schedule' ? `stopSchedule('${c.id}')` : `stopAddJob('${c.id}')`}">Stop</button>` : `<button onclick="${c.kind === 'schedule' ? `startSchedule('${c.id}')` : `startAddJob('${c.id}')`}">Start</button>`} <button class="danger" onclick="${c.kind === 'schedule' ? `deleteSchedule('${c.id}')` : `deleteAddJob('${c.id}')`}">Delete</button></span></div>`).join('') || '<div class="campaign">Campaign nahi hai. Create New Campaign dabao.</div>');
+  const setCamp = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setCamp('campTotal', schedules.length + jobs.length);
+  setCamp('campRunning', [...schedules, ...jobs].filter((c) => c.status === 'running').length);
+  setCamp('campScheduled', [...schedules, ...jobs].filter((c) => c.status === 'scheduled').length);
+  setCamp('campCompleted', [...schedules, ...jobs].filter((c) => c.status === 'completed').length);
+  document.getElementById('campaigns').innerHTML = `<div class="campaign-row head"><span>Campaign Name</span><span>Account</span><span>Recipients</span><span>Status</span><span>Progress</span><span>Actions</span></div>` + (all.map((c) => `<div class="campaign-row"><span><b>${c.name}</b><br><small>${String(c.text).slice(0, 60)}</small></span><span>${c.account}</span><span>${c.recipients}</span><span><span class="badge ${c.status}">${c.status}</span></span><span><span class="progress"><i style="width:${c.progress}%"></i></span>${c.progress}%</span><span>${c.status === 'running' ? `<button onclick="${c.kind === 'schedule' ? `stopSchedule('${c.id}')` : `stopAddJob('${c.id}')`}">Stop</button>` : `<button onclick="${c.kind === 'schedule' ? `startSchedule('${c.id}')` : `startAddJob('${c.id}')`}">Start</button>`} <button class="danger" onclick="${c.kind === 'schedule' ? `deleteSchedule('${c.id}')` : `deleteAddJob('${c.id}')`}">Delete</button></span></div>`).join('') || '<div class="empty-state"><span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/><path d="M12 2v3M8.5 2.8 9.5 5M15.5 2.8 14.5 5"/></svg></span><h3>No Campaigns Yet</h3><p>Create your first campaign to start sending WhatsApp messages to your contacts</p><button class="btn-purple" onclick="document.getElementById(\'createCampaign\').click()">+ Create New Campaign</button></div>');
   document.getElementById('schedules').innerHTML = (state.schedules || []).map((s) => `<div>${s.id} — har ${s.intervalMinutes} minute — ${s.enabled === false ? 'OFF' : 'ON'} ${s.enabled === false ? `<button onclick="startSchedule('${s.id}')">Start</button>` : `<button onclick="stopSchedule('${s.id}')">Stop</button>`} <button class="danger" onclick="deleteSchedule('${s.id}')">Delete</button></div>`).join('');
   document.getElementById('addJobs').innerHTML = (state.addJobs || []).map((j) => `<div>${j.id} — bache ${j.remaining?.length || 0}/${j.total || 0} — ${j.enabled ? 'ON' : 'OFF'} ${j.enabled ? `<button onclick="stopAddJob('${j.id}')">Stop</button>` : `<button onclick="startAddJob('${j.id}')">Start</button>`} <button class="danger" onclick="deleteAddJob('${j.id}')">Delete</button></div>`).join('');
 }
@@ -120,16 +126,40 @@ function renderLogs() {
   const logs = flatLogs();
   const sent = logs.filter((l) => l.status === 'sent' || l.status === 'added_or_requested').length;
   const failed = logs.filter((l) => l.status === 'failed').length;
+  const pending = logs.length - sent - failed;
   document.getElementById('logTotal').textContent = logs.length;
   document.getElementById('logSent').textContent = sent;
   document.getElementById('logFailed').textContent = failed;
-  let filtered = logs.filter((l) => logFilter === 'all' || (logFilter === 'sent' && (l.status === 'sent' || l.status === 'added_or_requested')) || (logFilter === 'failed' && l.status === 'failed') || (logFilter === 'pending' && !['sent', 'failed', 'added_or_requested'].includes(l.status)));
+  const pendingEl = document.getElementById('logPending');
+  if (pendingEl) pendingEl.textContent = pending;
+  const range = document.getElementById('logRange')?.value || 'all';
+  const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : 0;
+  const q = (document.getElementById('logSearch')?.value || '').toLowerCase();
+  let filtered = logs.filter((l) => new Date(l.at || 0).getTime() >= since);
+  filtered = filtered.filter((l) => logFilter === 'all' || (logFilter === 'sent' && (l.status === 'sent' || l.status === 'added_or_requested')) || (logFilter === 'failed' && l.status === 'failed') || (logFilter === 'pending' && !['sent', 'failed', 'added_or_requested'].includes(l.status)));
+  if (q) filtered = filtered.filter((l) => `${l.label || ''} ${l.type || ''} ${l.reason || ''} ${l.at || ''}`.toLowerCase().includes(q));
   if (logTab === 'campaign') filtered = filtered.filter((l) => String(l.type || '').includes('schedule') || String(l.type || '').includes('send'));
   if (logTab === 'account') {
     document.getElementById('logList').innerHTML = (state.profiles || []).map((p) => { const stats = profileStats(p.id); return `<div class="log-card"><b>${p.name}</b><br><small>Sent today ${stats.today} · Total ${stats.total}</small></div>`; }).join('') || '<div class="log-card">Account nahi hai</div>';
     return;
   }
-  document.getElementById('logList').innerHTML = filtered.slice().reverse().map((l) => `<div class="log-card"><span class="badge ${l.status === 'failed' ? 'failed' : 'running'}">${l.status || l.type || 'pending'}</span><b>${l.label || l.type || 'Log'}</b><br><small>${l.at || ''} ${l.reason || ''}</small></div>`).join('') || '<div class="log-card">Log nahi hai</div>';
+  const badgeFor = (l) => {
+    const t = String(l.type || '').toLowerCase();
+    const label = String(l.label || l.type || 'Log');
+    if (t.includes('qr') || label.toLowerCase().includes('qr')) return { text: 'QR', cls: '' };
+    if (l.status === 'failed') return { text: label.slice(0, 2).toUpperCase(), cls: 'red' };
+    if (l.status === 'sent' || l.status === 'added_or_requested') return { text: label.slice(0, 2).toUpperCase(), cls: 'blue' };
+    if (t.includes('schedule')) return { text: 'SC', cls: 'purple' };
+    return { text: label.slice(0, 2).toUpperCase(), cls: 'grey' };
+  };
+  const pillFor = (l) => {
+    if (l.status === 'sent' || l.status === 'added_or_requested') return { text: 'Sent', cls: 'green' };
+    if (l.status === 'failed') return { text: 'Failed', cls: 'red' };
+    if (['connected', 'ready', 'authenticated'].includes(String(l.status || '').toLowerCase())) return { text: 'Connected', cls: 'green' };
+    if (String(l.status || '').toLowerCase().includes('connect')) return { text: 'Connected', cls: 'green' };
+    return { text: l.status || l.type || 'Pending', cls: 'amber' };
+  };
+  document.getElementById('logList').innerHTML = filtered.slice().reverse().map((l) => { const b = badgeFor(l); const p = pillFor(l); return `<div class="log-row"><span class="log-badge ${b.cls}">${b.text}</span><span class="log-main"><b>${l.label || l.type || 'Log'}</b><small>${String(l.at || '').slice(0, 19)}${l.reason ? ` · ${l.reason}` : ''}</small></span><span class="log-pill ${p.cls}"><span class="dot"></span>${p.text}</span></div>`; }).join('') || '<div class="log-card">Log nahi hai</div>';
 }
 function renderLists() {
   document.getElementById('savedLists').innerHTML = (state.savedLists || []).map((l) => `<div class="list-card"><b>${l.name}</b><br><small>${l.groupIds?.length || 0} groups, ${l.numbers?.length || 0} numbers</small><div class="row"><button onclick="useSavedList('${l.id}')">Use karo</button><button class="danger" onclick="deleteSavedList('${l.id}')">Delete</button></div></div>`).join('') || 'Saved list nahi hai';
@@ -192,7 +222,8 @@ async function refresh() {
   renderProfiles();
   renderProxies();
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
-  document.getElementById('connectionPill').textContent = isConnected(active) ? '● Connected' : active && ['starting', 'qr', 'pairing_code'].includes(active.status) ? '● Connecting' : '● Not Connected';
+  const connHtml = isConnected(active) ? '<span class="status-dot"></span>Connected' : active && ['starting', 'qr', 'pairing_code'].includes(active.status) ? '<span class="status-dot off"></span>Connecting' : '<span class="status-dot off"></span>Not Connected';
+  document.querySelectorAll('.hero-status').forEach((el) => { el.innerHTML = connHtml; });
   if (isConnected(active) && lastConnectedProfileId !== active.id) {
     lastConnectedProfileId = active.id;
     setTimeout(() => {
@@ -221,10 +252,15 @@ function profileStats(profileId) {
 }
 function renderDashboard() {
   const profiles = state.profiles || [];
-  document.getElementById('accountCount').textContent = profiles.filter((p) => isConnected(p)).length;
-  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><b>${p.name}</b><span class="kebab">⋮</span></span><span class="acct-status ${isConnected(p) ? 'on' : ''}">● ${connectionLabel(p)}</span><small class="acct-phone">${p.info?.wid || p.phone || 'Number connect nahi'}</small><span class="acct-stats"><small>➤ ${stats.total}<br>Sent</small><small>✓ ${deliveredPct}%<br>Delivered</small></span></button>`; }).join('') + `<button class="account-card add-acct" onclick="showPage('accounts')"><b>+ Add Account</b><small>Naya WhatsApp jodo</small></button>`;
+  document.getElementById('accountCount').textContent = profiles.length;
+  const waGlyph = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg>';
+  const mailIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>';
+  const checkIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#22a35a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>';
+  const barsIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2f7df6" stroke-width="2.4" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+  document.getElementById('accountCards').innerHTML = profiles.map((p) => { const stats = profileStats(p.id); const failedForProfile = flatLogs().filter((l) => l.profileId === p.id && l.status === 'failed').length; const deliveredPct = stats.total + failedForProfile ? Math.round((stats.total / (stats.total + failedForProfile)) * 100) : 0; return `<button class="account-card ${p.id === state.activeProfileId ? 'active' : ''}" onclick="setActive('${p.id}')"><span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number connect nahi'}</small></span><span class="acct-pill ${isConnected(p) ? '' : 'off'}"><span class="dot"></span>${connectionLabel(p)}</span><span class="kebab">⋮</span></span><span class="acct-divider"></span><span class="acct-stats"><span>${mailIcon} Sent: <b>${stats.total}</b></span><span>${checkIcon} Delivered: <b>${stats.total}</b></span><span>${barsIcon} Success: <b>${deliveredPct}%</b></span></span></button>`; }).join('') || '<div class="campaign">Account nahi hai — neeche Add WhatsApp Account dabao.</div>';
   const active = profiles.find((p) => p.id === state.activeProfileId);
-  document.getElementById('activeAccountCard').innerHTML = active ? `<div class="account-row ${isConnected(active) ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${isConnected(active) ? 'running' : ''}">${connectionLabel(active)}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
+  const activeCardEl = document.getElementById('activeAccountCard');
+  if (activeCardEl) activeCardEl.innerHTML = active ? `<div class="account-row ${isConnected(active) ? '' : 'off'}"><b>${active.name}</b> <span class="badge ${isConnected(active) ? 'running' : ''}">${connectionLabel(active)}</span><br><small>${active.info?.wid || active.phone || ''}</small></div>` : '<div class="account-row off">Pehle WhatsApp account add karo</div>';
   const range = document.getElementById('overviewRange')?.value || 'today';
   const since = range === '7days' ? Date.now() - 7 * 24 * 60 * 60 * 1000 : new Date().setHours(0, 0, 0, 0);
   const logs = flatLogs().filter((l) => new Date(l.at || 0).getTime() >= since);
@@ -234,7 +270,7 @@ function renderDashboard() {
   document.getElementById('statPending').textContent = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
   document.getElementById('statFailed').textContent = logs.filter((l) => l.status === 'failed').length;
   const campaigns = [...(state.schedules || []).map((s) => ({ name: s.id, status: campaignStatus(s), meta: `Har ${s.intervalMinutes} minute` })), ...(state.addJobs || []).map((j) => ({ name: j.id, status: !j.remaining?.length ? 'completed' : j.enabled ? 'running' : 'scheduled', meta: `Bache ${j.remaining?.length || 0}` }))];
-  document.getElementById('recentCampaigns').innerHTML = campaigns.slice(0, 3).map((c) => `<div class="campaign recent-campaign"><span class="thumb">${String(c.name).slice(0, 2).toUpperCase()}</span><div><span class="badge ${c.status}">${c.status}</span><b>${c.name}</b><br><small>${c.meta}</small><div class="progress"><i style="width:${c.status === 'completed' ? 100 : c.status === 'running' ? 60 : 20}%"></i></div></div></div>`).join('') || '<div class="campaign">Campaign nahi hai</div>';
+  document.getElementById('recentCampaigns').innerHTML = campaigns.slice(0, 3).map((c) => `<div class="campaign recent-campaign"><span class="thumb">${String(c.name).slice(0, 2).toUpperCase()}</span><div><span class="badge ${c.status}">${c.status}</span><b>${c.name}</b><br><small>${c.meta}</small><div class="progress"><i style="width:${c.status === 'completed' ? 100 : c.status === 'running' ? 60 : 20}%"></i></div></div></div>`).join('') || '<div class="empty-state"><span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/><path d="M12 2v3M8.5 2.8 9.5 5M15.5 2.8 14.5 5"/></svg></span><h3>No campaigns yet</h3><p>Create your first campaign to start sending messages</p><button class="btn-purple" onclick="document.getElementById(\'createCampaign\').click()">+ Create Campaign</button></div>';
   const failed = logs.filter((l) => l.status === 'failed').length;
   const pending = (state.schedules || []).filter((s) => s.enabled !== false).length + (state.addJobs || []).reduce((n, j) => n + (j.remaining?.length || 0), 0);
   const total = sent + failed + pending;
@@ -335,19 +371,29 @@ document.getElementById('addNewAccount').onclick = focusAddAccountForm;
 document.getElementById('openAccounts').onclick = () => showPage('accounts');
 document.getElementById('openAccountsPanel').onclick = () => showPage('accounts');
 document.getElementById('dashSend').onclick = () => showPage('sender');
-document.getElementById('dashCampaign').onclick = () => { showPage('sender'); document.getElementById('message').focus(); };
+document.getElementById('dashCampaign').onclick = () => openWizard();
 document.getElementById('dashAutoReply').onclick = () => { showPage('settings'); showPanel('autoReplyPanel'); };
-document.getElementById('dashSettings').onclick = () => showPage('settings');
+on('dashSettings', 'click', () => showPage('settings'));
 document.getElementById('viewAllCampaigns').onclick = () => showPage('campaigns');
 document.getElementById('overviewRange').onchange = renderDashboard;
 document.getElementById('dashAddAccount').onclick = focusAddAccountForm;
 document.getElementById('dashImport').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
-document.getElementById('quickAddContacts').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); };
-document.getElementById('quickUseTemplate').onclick = () => { showPage('settings'); showPanel('templatesPanel'); };
-document.getElementById('quickSchedule').onclick = () => { showPage('sender'); document.getElementById('scheduleDate').focus(); };
-document.getElementById('quickReports').onclick = () => showPage('logs');
+on('quickAddContacts', 'click', () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('numbersText').focus(); });
+on('quickUseTemplate', 'click', () => { showPage('settings'); showPanel('templatesPanel'); });
+on('quickSchedule', 'click', () => { showPage('sender'); document.getElementById('scheduleDate').focus(); });
+on('quickReports', 'click', () => showPage('logs'));
 document.getElementById('dashBell').onclick = () => showPage('logs');
-document.getElementById('sidebarReports').onclick = () => showPage('logs');
+on('sidebarReports', 'click', () => showPage('logs'));
+on('avatarBtn', 'click', () => showPage('accounts'));
+on('heroBulk', 'click', () => showPage('sender'));
+on('heroAutoReply', 'click', () => { showPage('settings'); showPanel('autoReplyPanel'); });
+on('heroCampaigns', 'click', () => showPage('campaigns'));
+on('campHeroBulk', 'click', () => showPage('sender'));
+on('campHeroSchedule', 'click', () => { showPage('sender'); document.getElementById('scheduleDate').focus(); });
+on('campHeroTrack', 'click', () => showPage('logs'));
+on('viewAllCampaigns2', 'click', () => { campaignFilter = 'all'; document.querySelectorAll('[data-campaign-filter]').forEach((b) => b.classList.toggle('active', b.dataset.campaignFilter === 'all')); renderCampaigns(); });
+on('rowSchedules', 'click', () => { const s = document.getElementById('schedulesSection'); if (s) { s.classList.toggle('open'); if (s.classList.contains('open')) s.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
+on('rowAddJobs', 'click', () => { const s = document.getElementById('addJobsSection'); if (s) { s.classList.toggle('open'); if (s.classList.contains('open')) s.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } });
 
 document.getElementById('addProfile').onclick = () => addAccountFromForm().catch(() => {});
 document.getElementById('startProfile').onclick = async () => {
@@ -377,6 +423,9 @@ document.getElementById('pairingCode').onclick = async () => {
     setAddStatus(`Number Code nahi bana: ${error.message}`);
   }
 };
+on('settingsAddAccount', 'click', focusAddAccountForm);
+on('settingsLogoutAccount', 'click', () => document.getElementById('logoutProfile')?.click());
+on('settingsRemoveAccount', 'click', () => { if (confirm('Active account remove karna hai?')) document.getElementById('removeProfile')?.click(); });
 document.getElementById('logoutProfile').onclick = async () => { await api(`/api/profiles/${activeId()}/logout`, { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('removeProfile').onclick = async () => { await fetch(`/api/profiles/${activeId()}`, { method: 'DELETE' }); refresh(); };
 
@@ -385,9 +434,30 @@ document.getElementById('choiceContacts').onclick = () => { showPage('contacts')
 document.getElementById('choiceUpload').onclick = () => { showPage('contacts'); document.querySelector('[data-contact-tab="all"]').click(); document.getElementById('fileInput').click(); };
 document.querySelectorAll('[data-contact-tab]').forEach((btn) => btn.onclick = () => { document.querySelectorAll('[data-contact-tab]').forEach((b) => b.classList.toggle('active', b === btn)); document.querySelectorAll('.contact-tab').forEach((el) => el.classList.toggle('active', el.id === `contact-${btn.dataset.contactTab}`)); });
 document.getElementById('syncGroups').onclick = async () => { await document.getElementById('loadTargets').onclick(); await document.getElementById('loadGroups').onclick(); };
+on('contactsEmptySync', 'click', () => document.getElementById('syncGroups')?.click());
+on('groupSearch', 'input', filterContactGroups);
+on('addGroupBtn', 'click', () => { showPage('settings'); showPanel('dataPanel'); showToast('WhatsApp group link paste karo, phir Check Group Link dabao'); setTimeout(() => document.getElementById('groupLink')?.focus(), 100); });
+on('rowYourGroups', 'click', () => {
+  const hasGroups = document.querySelectorAll('#targets input[type=checkbox], #groups input[type=checkbox]').length > 0;
+  if (!hasGroups) { document.getElementById('syncGroups')?.click(); return; }
+  document.getElementById('targets')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+function updateContactsEmpty() {
+  const el = document.getElementById('contactsEmpty');
+  if (!el) return;
+  const loading = (document.getElementById('targets')?.textContent || '').includes('load ho rahe') || (document.getElementById('groups')?.textContent || '').includes('load ho rahe');
+  const count = document.querySelectorAll('#targets input[type=checkbox], #groups input[type=checkbox]').length;
+  el.style.display = (!loading && count === 0) ? '' : 'none';
+}
+function filterContactGroups() {
+  const q = (document.getElementById('groupSearch')?.value || '').toLowerCase();
+  document.querySelectorAll('#targets .group, #groups .group').forEach((label) => { label.style.display = label.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+  updateContactsEmpty();
+}
 async function loadGroupsList() {
   const box = document.getElementById('groups');
   box.innerHTML = 'Groups load ho rahe hain...';
+  updateContactsEmpty();
   try {
     const groups = await api(`/api/groups?profileId=${activeId()}`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
@@ -396,10 +466,12 @@ async function loadGroupsList() {
   } catch (error) {
     box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
   }
+  updateContactsEmpty();
 }
 async function loadTargetsList() {
   const box = document.getElementById('targets');
   box.innerHTML = 'Groups/channels load ho rahe hain...';
+  updateContactsEmpty();
   try {
     const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
     const q = document.getElementById('groupSearch').value.toLowerCase();
@@ -408,6 +480,7 @@ async function loadTargetsList() {
   } catch (error) {
     box.innerHTML = `Groups/channels load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo, phir dobara Sync dabao.`;
   }
+  updateContactsEmpty();
 }
 document.getElementById('loadGroups').onclick = loadGroupsList;
 document.getElementById('loadTargets').onclick = loadTargetsList;
@@ -416,10 +489,15 @@ document.getElementById('saveListBtn').onclick = async () => { await api('/api/s
 
 document.getElementById('sendNow').onclick = async () => { const data = await api('/api/send', { method: 'POST', body: JSON.stringify(payload()) }); document.getElementById('status').textContent = JSON.stringify(data, null, 2); showPage('logs'); refresh(); };
 document.getElementById('startSchedule').onclick = async () => { const date = document.getElementById('scheduleDate')?.value; const time = document.getElementById('scheduleTime')?.value; const startAt = date && time ? new Date(`${date}T${time}`).toISOString() : null; await api('/api/schedules', { method: 'POST', body: JSON.stringify({ ...payload(), intervalMinutes: Number(document.getElementById('intervalMinutes').value), startAt }) }); showPage('campaigns'); refresh(); };
-document.getElementById('createCampaign').onclick = () => { showPage('sender'); document.getElementById('message').focus(); };
+document.getElementById('createCampaign').onclick = () => openWizard();
 document.querySelectorAll('[data-campaign-filter]').forEach((btn) => btn.onclick = () => { campaignFilter = btn.dataset.campaignFilter; document.querySelectorAll('[data-campaign-filter]').forEach((b) => b.classList.toggle('active', b === btn)); renderCampaigns(); });
 document.querySelectorAll('[data-log-filter]').forEach((btn) => btn.onclick = () => { logFilter = btn.dataset.logFilter; document.querySelectorAll('[data-log-filter]').forEach((b) => b.classList.toggle('active', b === btn)); renderLogs(); });
 document.querySelectorAll('[data-log-tab]').forEach((btn) => btn.onclick = () => { logTab = btn.dataset.logTab; document.querySelectorAll('[data-log-tab]').forEach((b) => b.classList.toggle('active', b === btn)); renderLogs(); });
+on('logRange', 'change', renderLogs);
+on('logSearch', 'input', renderLogs);
+on('logHeroMessage', 'click', () => document.querySelector('[data-log-tab="message"]')?.click());
+on('logHeroCampaign', 'click', () => document.querySelector('[data-log-tab="campaign"]')?.click());
+on('logHeroAccount', 'click', () => document.querySelector('[data-log-tab="account"]')?.click());
 document.getElementById('tabSingle').onclick = () => document.getElementById('message').focus();
 document.getElementById('tabTemplate').onclick = () => { showPage('settings'); showPanel('templatesPanel'); };
 document.getElementById('tabAi').onclick = () => { showPage('settings'); showPanel('generalPanel'); document.getElementById('commandText').focus(); };
@@ -458,7 +536,124 @@ document.getElementById('parseCommand').onclick = async () => { const data = awa
 
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installPrompt = event; });
-document.getElementById('downloadApp').onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return; } alert('App install ke liye browser menu me “Install app” ya “Add to Home screen” dabao. Website HTTPS/localhost par khuli ho to app phone me install ho jayega.'); };
+document.querySelectorAll('.download-app-btn').forEach((btn) => { btn.onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return; } showToast('App download jald aayega'); }; });
+
+/* ---------- Create Campaign wizard (steps 1-4) ---------- */
+let wizardStep = 1;
+let wizardGroupsLoaded = false;
+function openWizard() { setWizardStep(1); showPage('create'); }
+function setWizardStep(n) {
+  wizardStep = n;
+  document.querySelectorAll('.wiz-step').forEach((el) => {
+    const s = Number(el.dataset.step);
+    el.classList.toggle('active', s === n);
+    el.classList.toggle('done', s < n);
+  });
+  document.querySelectorAll('.wiz-panel').forEach((el) => el.classList.toggle('active', Number(el.dataset.panel) === n));
+  if (n === 2 && !wizardGroupsLoaded) loadWizardGroups();
+  if (n === 4) renderWizardReview();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function wizVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+function wizInsertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+  textarea.selectionStart = textarea.selectionEnd = start + text.length;
+  textarea.focus();
+  updateCampCharCount();
+}
+function wizWrapSelection(textarea, before, after) {
+  const start = textarea.selectionStart ?? 0;
+  const end = textarea.selectionEnd ?? 0;
+  const sel = textarea.value.slice(start, end) || 'text';
+  textarea.value = textarea.value.slice(0, start) + before + sel + after + textarea.value.slice(end);
+  textarea.selectionStart = start + before.length;
+  textarea.selectionEnd = start + before.length + sel.length;
+  textarea.focus();
+  updateCampCharCount();
+}
+function updateCampCharCount() { const m = document.getElementById('campMessage'); const c = document.getElementById('campCharCount'); if (m && c) c.textContent = `${m.value.length} / 5000`; }
+function syncWizardToSender() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  set('message', wizVal('campMessage'));
+  set('delaySeconds', wizVal('campDelay'));
+  set('randomDelaySeconds', wizVal('campRandomDelay'));
+  set('maxRecipients', wizVal('campMaxRecipients'));
+  const dry = document.getElementById('campDryRun'); const dry2 = document.getElementById('dryRun');
+  if (dry && dry2) dry2.checked = dry.checked;
+  const wn = document.getElementById('wizNumbers'); const nt = document.getElementById('numbersText');
+  if (wn && nt) nt.value = wn.value;
+}
+async function loadWizardGroups() {
+  const box = document.getElementById('wizGroups');
+  if (!box) return;
+  box.innerHTML = 'Groups load ho rahe hain...';
+  try {
+    const targets = await api(`/api/targets?profileId=${activeId()}&ownOnly=1`);
+    box.innerHTML = targets.map((t) => `<label class="group"><input class="group-check" type="checkbox" value="${t.id}" ${t.canSend ? '' : 'disabled'} onchange="renderLists()"> ${t.name || t.id} — ${t.isOwner ? 'owner' : t.isAdmin ? 'admin' : 'admin confirm nahi'}${t.canSend ? '' : ' — send nahi hoga'}</label>`).join('') || 'Admin wale group/community/channel nahi mile';
+    wizardGroupsLoaded = true;
+    renderLists();
+  } catch (error) {
+    box.innerHTML = `Groups load nahi hue: ${error.message}. Pehle WhatsApp Connected status check karo.`;
+  }
+}
+function renderWizardReview() {
+  const name = wizVal('campName') || '(naam nahi diya)';
+  const msg = wizVal('campMessage') || '(message khaali hai)';
+  const recips = selectedGroups().length + (wizVal('wizNumbers').split(/\D+/).filter(Boolean).length) + uploadedNumbers.length;
+  const date = wizVal('wizDate'); const time = wizVal('wizTime'); const interval = wizVal('wizInterval') || '120';
+  const sched = date && time ? `${date} ${time} se, har ${interval} minute` : `Abhi se, har ${interval} minute`;
+  const el = document.getElementById('wizReview');
+  if (el) el.innerHTML = `<div class="list-card"><b>${name}</b><br><small>${wizVal('campDesc') || 'No description'}</small></div><div class="list-card"><b>Message</b><p>${msg}</p></div><div class="list-card"><b>Recipients:</b> ${recips} selected<br><b>Schedule:</b> ${sched}<br><b>Delay:</b> ${wizVal('campDelay')}s + random ${wizVal('campRandomDelay')}s · Max ${wizVal('campMaxRecipients')} · Dry run: ${document.getElementById('campDryRun')?.checked ? 'ON' : 'OFF'}</div>`;
+}
+function wizardInit() {
+  on('createBack', 'click', () => showPage('campaigns'));
+  on('campMessage', 'input', updateCampCharCount);
+  on('wizVarSelect', 'change', (e) => { const v = e.target.value; if (!v) return; const m = document.getElementById('campMessage'); if (m) wizInsertAtCursor(m, v); e.target.value = ''; });
+  document.querySelectorAll('[data-fmt]').forEach((btn) => btn.onclick = () => {
+    const m = document.getElementById('campMessage'); if (!m) return;
+    const f = btn.dataset.fmt;
+    if (f === 'bold') wizWrapSelection(m, '*', '*');
+    else if (f === 'italic') wizWrapSelection(m, '_', '_');
+    else if (f === 'strike') wizWrapSelection(m, '~', '~');
+    else if (f === 'list') wizInsertAtCursor(m, '\n• ');
+    else if (f === 'link') wizInsertAtCursor(m, 'https://');
+    else if (f === 'emoji') wizInsertAtCursor(m, '😊');
+  });
+  on('campAddFiles', 'click', () => document.getElementById('campMediaInput')?.click());
+  on('campMediaInput', 'change', (e) => {
+    const files = [...(e.target.files || [])];
+    const list = document.getElementById('campMediaList');
+    if (list) list.textContent = files.length ? files.map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`).join(', ') : '';
+    const note = document.getElementById('campMediaNote');
+    if (note && files.length) note.textContent = 'Note: current send API sirf text bhejta hai — media is campaign ke saath send nahi hoga.';
+  });
+  on('campNext1', 'click', () => {
+    if (!wizVal('campName').trim()) { showToast('Campaign Name likho'); document.getElementById('campName')?.focus(); return; }
+    if (!wizVal('campMessage').trim()) { showToast('Message likho'); document.getElementById('campMessage')?.focus(); return; }
+    syncWizardToSender();
+    setWizardStep(2);
+  });
+  on('wizBack1', 'click', () => setWizardStep(1));
+  on('campNext2', 'click', () => { syncWizardToSender(); setWizardStep(3); });
+  on('wizBack2', 'click', () => setWizardStep(2));
+  on('campNext3', 'click', () => { syncWizardToSender(); setWizardStep(4); });
+  on('wizBack3', 'click', () => setWizardStep(3));
+  on('campCreate', 'click', async () => {
+    try {
+      syncWizardToSender();
+      const date = wizVal('wizDate'); const time = wizVal('wizTime');
+      const startAt = date && time ? new Date(`${date}T${time}`).toISOString() : null;
+      await api('/api/schedules', { method: 'POST', body: JSON.stringify({ ...payload(), name: wizVal('campName'), description: wizVal('campDesc'), intervalMinutes: Number(wizVal('wizInterval') || 120), startAt }) });
+      showToast('Campaign create ho gaya');
+      showPage('campaigns');
+      refresh();
+    } catch (error) { showToast(`Campaign create nahi hua: ${error.message}`); }
+  });
+  updateCampCharCount();
+}
+wizardInit();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 document.getElementById('refresh').onclick = refresh;
 async function refreshLoop() {

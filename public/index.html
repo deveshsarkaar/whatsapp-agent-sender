@@ -5,18 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>WhatsApp Agent Sender</title>
   <link rel="manifest" href="/manifest.webmanifest?v=20261206-mobilefix">
-  <meta name="theme-color" content="#0b5ed7">
-  <link rel="stylesheet" href="/style.css?v=20261206-mobilefix">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="/style.css?v=20261207-ui">
 </head>
 <body>
   <div class="phone-shell">
     <header class="appbar">
-      <div class="appbar-top">
-        <button id="menuBtn" class="icon-btn">☰</button>
-        <div class="brand"><span class="logo">WA</span><div><h1 id="pageTitle">WhatsApp Agent Sender</h1><p id="pageSub">Send bulk & automated WhatsApp messages using your own number</p></div></div>
-        <button id="downloadApp" class="download-btn">App download</button>
+      <button id="menuBtn" class="icon-btn" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0f1b3d" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+      <div class="brand">
+        <span class="logo"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>
+        <div><h1 id="pageTitle">WhatsApp Agent</h1><p id="pageSub">Bulk &amp; Automated Messaging</p></div>
       </div>
-      <div class="status-pill" id="connectionPill">● Not Connected</div>
+      <div class="appbar-right">
+        <button id="dashBell" class="icon-btn bell-btn" aria-label="Notifications"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0f1b3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-dot"></span></button>
+        <button id="avatarBtn" class="avatar-btn" aria-label="Profile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></button>
+      </div>
     </header>
 
     <aside id="drawer" class="drawer">
@@ -26,12 +29,12 @@
       <button data-nav="sender">WhatsApp Sender</button>
       <button data-nav="campaigns">Campaigns</button>
       <button data-nav="contacts">Contacts</button>
-      <button data-nav="logs">Logs & Reports</button>
+      <button data-nav="logs">Logs &amp; Reports</button>
       <button data-nav="settings" data-panel="templatesPanel">Message Templates</button>
       <button data-nav="settings" data-panel="autoReplyPanel">Auto Reply (Bot)</button>
       <button data-nav="accounts">WhatsApp Accounts</button>
       <button data-nav="settings">Settings</button>
-      <button id="helpBtn">Help & Support</button>
+      <button id="helpBtn">Help &amp; Support</button>
       <button id="docsBtn">Documentation</button>
       <button id="checkUpdatesBtn">Check for Updates</button>
       <button id="drawerLogout" class="danger-text">Logout</button>
@@ -40,59 +43,199 @@
 
     <main>
       <div id="page-dashboard" class="page active">
-        <section class="desktop-only welcome-card">
-          <div><h2>Welcome Back, Devesh Jain</h2><p class="muted">Manage your WhatsApp accounts, campaigns and send bulk messages easily</p></div>
-          <div class="welcome-actions"><button id="dashAddAccount">+ Add WhatsApp Account</button><button id="dashBell" class="bell-btn">🔔</button><span class="avatar">DJ</span></div>
+        <section class="hero">
+          <div class="hero-text">
+            <h2>WhatsApp Agent Sender</h2>
+            <p>Send bulk &amp; automated WhatsApp messages using your own number</p>
+            <div class="hero-pills">
+              <button id="heroBulk" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="#fff"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Bulk Messaging</button>
+              <button id="heroAutoReply" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1" fill="#fff"/><circle cx="15" cy="13" r="1" fill="#fff"/></svg>Auto Reply</button>
+              <button id="heroCampaigns" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Campaigns</button>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-phone"><svg viewBox="0 0 24 24" width="58" height="58"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></div>
+            <svg class="hero-plane" viewBox="0 0 24 24" width="46" height="46" fill="#fff"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3zM8.4 12.6l9.7-6.1c.3-.2.6.2.3.4l-8 7.2-.3 3.1-1.7-4.6z"/></svg>
+          </div>
+          <button type="button" class="download-app-btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Download App</button>
+          <div class="hero-status" id="connectionPill"><span class="status-dot"></span>Not Connected</div>
         </section>
-        <section class="desktop-only desk-stats">
-          <div><i>➤</i><b id="deskSent">0</b><span>Messages Sent</span><em id="deskSentPct">0%</em></div>
-          <div><i>✓</i><b id="deskDelivered">0</b><span>Delivered</span><em id="deskDeliveredPct">0%</em></div>
-          <div><i>◷</i><b id="deskPending">0</b><span>Pending</span><em id="deskPendingPct">0%</em></div>
-          <div><i>×</i><b id="deskFailed">0</b><span>Failed</span><em id="deskFailedPct">0%</em></div>
+
+        <section class="quick-tiles">
+          <button id="dashSend" class="tile"><span class="tile-icon tile-blue"><svg viewBox="0 0 24 24" width="30" height="30" fill="#2f7df6"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="tile-label">Send<br>Message</span></button>
+          <button id="dashCampaign" class="tile"><span class="tile-icon tile-purple"><svg viewBox="0 0 24 24" width="30" height="30" fill="#7c3aed"><path d="M3 11v3a1 1 0 0 0 1 1h2l3.5 4.5c.6.8 1.8.3 1.8-.7V6.2c0-1-.9-1.5-1.6-.9L6 10H4a1 1 0 0 0-1 1zm16.5.5a4.5 4.5 0 0 0-2.5-4M19 8a8 8 0 0 1 0 8" stroke="#7c3aed" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 11v3a1 1 0 0 0 1 1h2l3.5 4.5c.6.8 1.8.3 1.8-.7V6.2c0-1-.9-1.5-1.6-.9L6 10H4a1 1 0 0 0-1 1z"/></svg></span><span class="tile-label">New<br>Campaign</span></button>
+          <button id="dashAutoReply" class="tile"><span class="tile-icon tile-orange"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="#f59e0b" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="#f59e0b" stroke="none"/><path d="M9 17.5h6"/></svg></span><span class="tile-label">Auto<br>Reply</span></button>
+          <button id="dashImport" class="tile"><span class="tile-icon tile-blue"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><path d="M19 8v6M16 11h6"/></svg></span><span class="tile-label">Import<br>Contacts</span></button>
         </section>
-        <section class="card">
-          <div class="row-between"><div><h2>Dashboard</h2><p class="muted">Manage your accounts, campaigns and message performance</p></div></div>
-          <div class="row-between"><h3>Active WhatsApp Accounts (<span id="accountCount">0</span>)</h3><button id="manageAccounts" class="link-btn">Manage All →</button></div>
-          <div id="accountCards" class="account-cards"></div>
-          <div id="activeAccountCard"></div>
-          <div class="action-grid">
-            <button id="dashSend">Send Message</button>
-            <button id="dashCampaign" class="light-btn">New Campaign</button>
-            <button id="dashAutoReply" class="light-btn">Auto Reply</button>
-            <button id="dashImport" class="light-btn">Import Contacts</button>
-            <button id="dashSettings" class="light-btn">Settings</button>
+
+        <section class="card dash-card">
+          <div class="row-between dash-head">
+            <div><h2>Dashboard</h2><p class="muted">Manage your accounts, campaigns and message performance</p></div>
+            <select id="overviewRange" aria-label="Overview range"><option value="today">Today</option><option value="7days">Last 7 Days</option></select>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-tile stat-blue"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#2f7df6"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="stat-text"><b id="statSent">0</b><span>Messages Sent</span></span></div>
+            <div class="stat-tile stat-green"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#22a35a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span class="stat-text"><b id="statDelivered">0</b><span>Delivered</span></span></div>
+            <div class="stat-tile stat-orange"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="stat-text"><b id="statPending">0</b><span>Pending</span></span></div>
+            <div class="stat-tile stat-red"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></span><span class="stat-text"><b id="statFailed">0</b><span>Failed</span></span></div>
           </div>
         </section>
-        <section class="card">
-          <div class="row-between"><h3>Today's Overview</h3><select id="overviewRange"><option value="today">Today</option><option value="7days">Last 7 Days</option></select></div>
-          <div class="overview-grid">
-            <div><b id="statSent">0</b><span>Messages Sent</span></div>
-            <div><b id="statDelivered">0</b><span>Delivered</span></div>
-            <div><b id="statPending">0</b><span>Pending</span></div>
-            <div><b id="statFailed">0</b><span>Failed</span></div>
+
+        <section class="accounts-section">
+          <div class="row-between section-head">
+            <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>WhatsApp Accounts (<span id="accountCount">0</span>)</h3>
+            <button id="manageAccounts" class="link-btn">Manage All &rarr;</button>
           </div>
+          <div id="accountCards"></div>
+          <button id="dashAddAccount" class="outline-btn">+ Add WhatsApp Account</button>
         </section>
-        <section class="card desktop-only">
-          <h3>Quick Actions</h3>
-          <div class="action-grid">
-            <button id="quickAddContacts" class="light-btn">Add Contacts</button>
-            <button id="quickUseTemplate" class="light-btn">Use Template</button>
-            <button id="quickSchedule" class="light-btn">Schedule Message</button>
-            <button id="quickReports" class="light-btn">View Reports</button>
+
+        <section class="card campaigns-card">
+          <div class="row-between section-head">
+            <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#0f1b3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span>Recent Campaigns</h3>
+            <button id="viewAllCampaigns" class="link-btn">View All &rarr;</button>
           </div>
-        </section>
-        <section class="card">
-          <div class="row-between"><h3>Recent Campaigns</h3><button id="viewAllCampaigns" class="link-btn">View All →</button></div>
           <div id="recentCampaigns"></div>
         </section>
-        <section class="card desktop-only">
-          <h3>Message Performance</h3>
-          <div class="performance-wrap"><div id="performanceDonut" class="donut"><b id="performanceTotal">0</b><span>Total</span></div><div id="performanceLegend"></div></div>
+      </div>
+
+      <div id="page-campaigns" class="page">
+        <section class="hero">
+          <div class="hero-text">
+            <h2>Campaigns</h2>
+            <p>Create, manage and track your WhatsApp campaigns</p>
+            <div class="hero-pills">
+              <button id="campHeroBulk" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="#fff"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Bulk Message</button>
+              <button id="campHeroSchedule" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Schedule</button>
+              <button id="campHeroTrack" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Track Results</button>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-phone"><svg viewBox="0 0 24 24" width="58" height="58"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></div>
+            <svg class="hero-mega" viewBox="0 0 24 24" width="52" height="52" fill="#fff"><path d="M3 10v4a1 1 0 0 0 1 1h2.2l3.3 4.2c.6.8 1.9.3 1.9-.7V6.5c0-1-.9-1.5-1.6-.9L6.4 9H4a1 1 0 0 0-1 1z"/><path d="M17.5 8.5a5 5 0 0 1 0 7M20 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+          </div>
+          <button type="button" class="download-app-btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Download App</button>
+          <div class="hero-status"><span class="status-dot"></span>Not Connected</div>
         </section>
-        <section class="card desktop-only">
-          <h3>Daily Campaign Activity</h3>
-          <div id="activityChart" class="activity-chart"></div>
+
+        <button id="createCampaign" class="create-campaign-btn">+ Create New Campaign</button>
+
+        <div class="filter-row camp-filters">
+          <button data-campaign-filter="all" class="filter active">All</button>
+          <button data-campaign-filter="running" class="filter">Running</button>
+          <button data-campaign-filter="completed" class="filter">Completed</button>
+          <button data-campaign-filter="scheduled" class="filter">Scheduled</button>
+        </div>
+
+        <div class="stat-grid camp-stats">
+          <div class="stat-tile stat-blue"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#2f7df6"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="stat-text"><b id="campTotal">0</b><span>Total Campaigns</span></span></div>
+          <div class="stat-tile stat-green"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="#22a35a"><path d="M7 4.5v15l13-7.5-13-7.5z"/></svg></span><span class="stat-text"><b id="campRunning">0</b><span>Running</span></span></div>
+          <div class="stat-tile stat-orange"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="stat-text"><b id="campScheduled">0</b><span>Scheduled</span></span></div>
+          <div class="stat-tile stat-purple"><span class="stat-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span class="stat-text"><b id="campCompleted">0</b><span>Completed</span></span></div>
+        </div>
+
+        <section class="card campaigns-card">
+          <div class="row-between section-head">
+            <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#0f1b3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span>Campaigns List</h3>
+            <button id="viewAllCampaigns2" class="link-btn">View All &rarr;</button>
+          </div>
+          <div id="campaigns"></div>
         </section>
+
+        <button id="rowSchedules" class="list-row"><span class="list-row-icon icon-blue"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="list-row-text"><b>Schedules</b><small>View and manage your scheduled campaigns</small></span><span class="list-row-chevron">&rsaquo;</span></button>
+        <section id="schedulesSection" class="card collapsible"><h2>Schedules</h2><div id="schedules"></div></section>
+
+        <button id="rowAddJobs" class="list-row"><span class="list-row-icon icon-purple"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="list-row-text"><b>Slow Add Jobs</b><small>Manage ongoing contact addition jobs</small></span><span class="list-row-chevron">&rsaquo;</span></button>
+        <section id="addJobsSection" class="card collapsible"><h2>Slow Add Jobs</h2><div id="addJobs"></div></section>
+      </div>
+
+      <div id="page-create" class="page">
+        <div class="create-head">
+          <button id="createBack" class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0f1b3d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+          <h2>Create New Campaign</h2>
+        </div>
+
+        <section class="card stepper-card">
+          <div class="stepper">
+            <div class="stepper-line"></div>
+            <div class="wiz-step active" data-step="1"><span class="wiz-circle">1</span><span class="wiz-label">Message</span></div>
+            <div class="wiz-step" data-step="2"><span class="wiz-circle">2</span><span class="wiz-label">Recipients</span></div>
+            <div class="wiz-step" data-step="3"><span class="wiz-circle">3</span><span class="wiz-label">Schedule</span></div>
+            <div class="wiz-step" data-step="4"><span class="wiz-circle">4</span><span class="wiz-label">Review</span></div>
+          </div>
+        </section>
+
+        <div class="wiz-panel active" data-panel="1">
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><h3>Campaign Details</h3></div>
+            <label class="field-label">Campaign Name <span class="req">*</span><input id="campName" type="text" autocomplete="off" placeholder="Campaign name likho"></label>
+            <label class="field-label">Description (Optional)<textarea id="campDesc" rows="3" placeholder="Campaign ke baare me likho"></textarea></label>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><div><h3>Message Content</h3><p class="muted">Type your WhatsApp message</p></div></div>
+            <div class="fmt-toolbar">
+              <button type="button" data-fmt="bold" class="fmt-btn fmt-bold">B</button>
+              <button type="button" data-fmt="italic" class="fmt-btn fmt-italic">I</button>
+              <button type="button" data-fmt="strike" class="fmt-btn fmt-strike">S</button>
+              <button type="button" data-fmt="list" class="fmt-btn" aria-label="List"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="#374151"/><circle cx="3.5" cy="12" r="1" fill="#374151"/><circle cx="3.5" cy="18" r="1" fill="#374151"/></svg></button>
+              <button type="button" data-fmt="link" class="fmt-btn" aria-label="Link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+              <button type="button" data-fmt="emoji" class="fmt-btn" aria-label="Emoji"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9.5" r=".8" fill="#374151"/><circle cx="15" cy="9.5" r=".8" fill="#374151"/></svg></button>
+              <select id="wizVarSelect" class="var-select" aria-label="Insert Variable"><option value="">Insert Variable</option><option value="{{Name}}">{{Name}}</option><option value="{{Phone}}">{{Phone}}</option><option value="{{City}}">{{City}}</option></select>
+            </div>
+            <div class="msg-wrap">
+              <textarea id="campMessage" rows="6" maxlength="5000" placeholder="Hi {{Name}},&#10;Apna WhatsApp message yahan likho..."></textarea>
+              <span id="campCharCount" class="char-count">0 / 5000</span>
+            </div>
+            <div class="attach-row">
+              <span class="attach-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span>
+              <span class="attach-text"><b>Attach Media (Optional)</b><small>Add images, videos, documents (Max 10MB)</small></span>
+              <button type="button" id="campAddFiles" class="add-files-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4f2ee8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Add Files</button>
+              <input id="campMediaInput" type="file" multiple hidden>
+            </div>
+            <p id="campMediaList" class="muted"></p>
+            <p id="campMediaNote" class="muted"></p>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-purple"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span><h3>Sending Settings</h3></div>
+            <div class="grid3">
+              <label class="field-label">Message Delay (sec)<input id="campDelay" type="number" value="5" min="0"></label>
+              <label class="field-label">Random Delay (sec)<input id="campRandomDelay" type="number" value="10" min="0"></label>
+              <label class="field-label">Max Recipients<input id="campMaxRecipients" type="number" value="50" min="1"></label>
+            </div>
+            <label class="check wiz-dry"><input id="campDryRun" type="checkbox"> Dry Run (Test Mode) <span class="info-dot" title="Dry run me message asal me send nahi hota, sirf test hota hai.">i</span></label>
+          </section>
+
+          <div class="wiz-nav"><button id="campNext1" class="btn-purple wiz-next">Next: Select Recipients &rarr;</button></div>
+        </div>
+
+        <div class="wiz-panel" data-panel="2">
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-blue"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2f7df6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/></svg></span><div><h3>Select Recipients</h3><p class="muted">Groups chuno ya numbers likho</p></div></div>
+            <div id="wizGroups"></div>
+            <label class="field-label">Numbers (one per line ya comma se)<textarea id="wizNumbers" rows="4" placeholder="919876543210, 919123456789"></textarea></label>
+            <p class="muted">Contacts page se upload kiye numbers bhi yahan count honge.</p>
+          </section>
+          <div class="wiz-nav wiz-nav-split"><button id="wizBack1" class="light-btn">← Back</button><button id="campNext2" class="btn-purple wiz-next">Next: Schedule &rarr;</button></div>
+        </div>
+
+        <div class="wiz-panel" data-panel="3">
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-orange"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><h3>Schedule</h3><p class="muted">Date/time khaali chhodo to campaign abhi se har interval par chalega</p></div></div>
+            <div class="grid2"><label class="field-label">Select Date<input id="wizDate" type="date"></label><label class="field-label">Select Time<input id="wizTime" type="time"></label></div>
+            <label class="field-label">Repeat minutes<input id="wizInterval" type="number" value="120" min="1"></label>
+          </section>
+          <div class="wiz-nav wiz-nav-split"><button id="wizBack2" class="light-btn">← Back</button><button id="campNext3" class="btn-purple wiz-next">Next: Review &rarr;</button></div>
+        </div>
+
+        <div class="wiz-panel" data-panel="4">
+          <section class="card">
+            <div class="card-head"><span class="card-head-icon icon-green"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#22a35a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><h3>Review</h3></div>
+            <div id="wizReview"></div>
+          </section>
+          <div class="wiz-nav wiz-nav-split"><button id="wizBack3" class="light-btn">← Back</button><button id="campCreate" class="btn-purple wiz-next">Create Campaign ✓</button></div>
+        </div>
       </div>
 
       <div id="page-accounts" class="page">
@@ -109,7 +252,7 @@
       </div>
 
       <div id="page-sender" class="page">
-        <div class="filter-row desktop-only">
+        <div class="filter-row">
           <button id="tabSingle" class="filter active">Single Message</button>
           <button id="tabTemplate" class="filter">Template Message</button>
           <button id="tabAi" class="filter">AI Message</button>
@@ -146,29 +289,46 @@
         <div class="two-btns"><button id="senderSaveTemplate" class="light-btn">Save as Template</button><button id="sendNow" class="start-sending">➤ Send Now</button></div>
       </div>
 
-      <div id="page-campaigns" class="page">
-        <button id="createCampaign" class="full-btn">+ Create New Campaign</button>
-        <div class="filter-row">
-          <button data-campaign-filter="all" class="filter active">All</button>
-          <button data-campaign-filter="running" class="filter">Running</button>
-          <button data-campaign-filter="completed" class="filter">Completed</button>
-          <button data-campaign-filter="scheduled" class="filter">Scheduled</button>
-        </div>
-        <div id="campaigns"></div>
-        <section class="card"><h2>Schedules</h2><div id="schedules"></div></section>
-        <section class="card"><h2>Slow Add Jobs</h2><div id="addJobs"></div></section>
-      </div>
-
       <div id="page-contacts" class="page">
-        <div class="filter-row">
-          <button data-contact-tab="groups" class="filter active">Groups</button>
-          <button data-contact-tab="saved" class="filter">Saved Lists</button>
-          <button data-contact-tab="all" class="filter">All Contacts</button>
+        <section class="hero">
+          <div class="hero-text">
+            <h2>Contacts</h2>
+            <p>Manage your groups, contacts and audience lists</p>
+          </div>
+          <div class="hero-art hero-art-book" aria-hidden="true">
+            <div class="hero-book"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></div>
+            <span class="hero-wa-badge"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>
+          </div>
+          <button type="button" class="download-app-btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Download App</button>
+          <div class="hero-status"><span class="status-dot"></span>Not Connected</div>
+        </section>
+
+        <div class="contact-tabs">
+          <button data-contact-tab="groups" class="filter active"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg>Groups</button>
+          <button data-contact-tab="saved" class="filter"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/></svg>Saved Lists</button>
+          <button data-contact-tab="all" class="filter"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg>All Contacts</button>
         </div>
-        <div class="row"><input id="groupSearch" placeholder="Search groups..."><button id="syncGroups">Sync Groups from WhatsApp</button></div>
+
+        <div class="search-row">
+          <span class="search-wrap"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="groupSearch" placeholder="Search groups..."></span>
+          <button id="syncGroups" class="sync-btn"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#4f2ee8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Sync Groups<br>from WhatsApp</span></button>
+        </div>
+
+        <button id="addGroupBtn" class="create-campaign-btn">+ Add Group / Community / Channel</button>
+
+        <button id="rowYourGroups" class="list-row"><span class="list-row-icon icon-purple"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span><span class="list-row-text"><b>Your Groups</b><small>Manage and organize your WhatsApp groups</small></span><span class="list-row-chevron">&rsaquo;</span></button>
+
         <div id="contact-groups" class="contact-tab active">
-          <div class="two-btns"><button id="loadTargets">Mere group/community/channel</button><button id="loadGroups" class="light-btn">Saare groups</button></div>
+          <div class="two-btns contact-load-btns"><button id="loadTargets">Mere group/community/channel</button><button id="loadGroups" class="light-btn">Saare groups</button></div>
           <div id="targets"></div><div id="groups"></div>
+          <div id="contactsEmpty" class="card contacts-empty">
+            <div class="empty-state">
+              <span class="empty-icon"><svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg></span>
+              <h3>No Groups Available</h3>
+              <p>Sync your WhatsApp groups or add manually to get started</p>
+              <button id="contactsEmptySync" class="btn-purple"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Sync Groups from WhatsApp</button>
+            </div>
+          </div>
         </div>
         <div id="contact-saved" class="contact-tab">
           <div class="row"><input id="savedListName" placeholder="List name"><button id="saveListBtn">Current selection save karo</button></div>
@@ -182,33 +342,90 @@
       </div>
 
       <div id="page-logs" class="page">
-        <div class="filter-row">
-          <button data-log-tab="message" class="filter active">Message Logs</button>
-          <button data-log-tab="campaign" class="filter">Campaign Reports</button>
-          <button data-log-tab="account" class="filter">Account Reports</button>
+        <section class="hero">
+          <div class="hero-text">
+            <h2>Logs &amp; Reports</h2>
+            <p>View message history, delivery status and detailed reports</p>
+            <div class="hero-pills">
+              <button id="logHeroMessage" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Message Logs</button>
+              <button id="logHeroCampaign" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Campaign Reports</button>
+              <button id="logHeroAccount" class="hero-pill"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>Account Reports</button>
+            </div>
+          </div>
+          <div class="hero-art hero-art-report" aria-hidden="true">
+            <div class="hero-report"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 20V12M9 20V6M14 20v-8M19 20V9"/></svg></div>
+            <span class="hero-wa-badge"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>
+          </div>
+        </section>
+
+        <div class="contact-tabs logs-tabs">
+          <button data-log-tab="message" class="filter active"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Message Logs</button>
+          <button data-log-tab="campaign" class="filter"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Campaign Reports</button>
+          <button data-log-tab="account" class="filter"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>Account Reports</button>
         </div>
-        <div class="filter-row">
-          <button data-log-filter="all" class="filter active">All</button>
-          <button data-log-filter="sent" class="filter">Sent</button>
-          <button data-log-filter="failed" class="filter">Failed</button>
-          <button data-log-filter="pending" class="filter">Pending</button>
+
+        <div class="logs-filter-row">
+          <select id="logRange" aria-label="Log range"><option value="all">All Time</option><option value="today">Today</option><option value="7days">Last 7 Days</option></select>
+          <div class="logs-status-filters">
+            <button data-log-filter="all" class="filter active">All</button>
+            <button data-log-filter="sent" class="filter">Sent</button>
+            <button data-log-filter="failed" class="filter">Failed</button>
+            <button data-log-filter="pending" class="filter">Pending</button>
+          </div>
         </div>
-        <div class="stats"><div><b id="logTotal">0</b><span>Total</span></div><div><b id="logSent">0</b><span>Sent</span></div><div><b id="logFailed">0</b><span>Failed</span></div></div>
-        <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export Report</a><button id="refresh">Refresh</button></div>
-        <div id="logList"></div>
+
+        <div class="mini-stats">
+          <div class="mini-stat stat-blue"><span class="mini-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="#2f7df6"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><b id="logTotal">0</b><span>Total Messages</span></div>
+          <div class="mini-stat stat-green"><span class="mini-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#22a35a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b id="logSent">0</b><span>Sent</span></div>
+          <div class="mini-stat stat-red"><span class="mini-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"><path d="M15 9l-6 6M9 9l6 6"/></svg></span><b id="logFailed">0</b><span>Failed</span></div>
+          <div class="mini-stat stat-orange"><span class="mini-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b id="logPending">0</b><span>Pending</span></div>
+        </div>
+
+        <div class="two-btns logs-actions">
+          <a class="button-link btn-purple-link" href="/api/export/logs.csv"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Export Report</a>
+          <button id="refresh" class="refresh-btn"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#4f2ee8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button>
+        </div>
+
+        <section class="card logs-card">
+          <div class="row-between logs-card-head">
+            <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="#4f2ee8"/><circle cx="3.5" cy="12" r="1" fill="#4f2ee8"/><circle cx="3.5" cy="18" r="1" fill="#4f2ee8"/></svg></span>Message Logs</h3>
+            <span class="search-wrap logs-search"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="logSearch" placeholder="Search logs..."></span>
+          </div>
+          <div id="logList"></div>
+        </section>
         <section class="card"><h2>Raw Status</h2><pre id="status"></pre></section>
       </div>
 
       <div id="page-settings" class="page">
+        <section class="hero">
+          <div class="hero-text">
+            <h2>Settings</h2>
+            <p>Configure your WhatsApp sender and application preferences</p>
+          </div>
+          <div class="hero-art hero-art-gear" aria-hidden="true">
+            <div class="hero-gear"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></div>
+            <span class="hero-wa-badge"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>
+          </div>
+        </section>
+
         <section class="card settings-menu">
-          <button id="openAccounts">WhatsApp Accounts<small>Manage multiple WhatsApp connections</small></button>
-          <button data-panel="templatesPanel">Message Templates<small>Create and edit reusable templates</small></button>
-          <button data-panel="sendingPanel">Sending Settings<small>Speed, delay, retry and behavior</small></button>
-          <button data-panel="autoReplyPanel">Auto Reply (Bot)<small>Set auto replies for incoming messages</small></button>
-          <button data-panel="webhookPanel">Webhook & API<small>Integrate with your own apps/workflows</small></button>
-          <button data-panel="proxiesPanel">Residential Proxies<small>Har account ko alag IP / location se chalao</small></button>
-          <button data-panel="dataPanel">Data & Storage<small>Manage contacts, logs and backups</small></button>
-          <button data-panel="generalPanel">General Settings<small>App, language and other preferences</small></button>
+          <button id="openAccounts"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span><span class="menu-text">WhatsApp Accounts<small>Manage multiple WhatsApp connections</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="templatesPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="menu-text">Message Templates<small>Create and edit reusable templates</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="sendingPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="#7c3aed"><path d="M21.9 2.6 3.3 9.9c-1.2.5-1.1 2.1.1 2.5l4.6 1.4 1.8 5.6c.3 1 1.5 1.3 2.3.6l2.6-2.3 4.8 3.5c.9.5 2.1.1 2.4-.9l3.1-15.4c.3-1.4-.9-2.6-2.3-2.3z"/></svg></span><span class="menu-text">Sending Settings<small>Speed, delay, retry and behavior</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="autoReplyPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="13" r="1.2" fill="#7c3aed" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="#7c3aed" stroke="none"/></svg></span><span class="menu-text">Auto Reply (Bot)<small>Set auto replies for incoming messages</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="webhookPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><span class="menu-text">Webhook &amp; API<small>Integrate with your own apps/workflows</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="proxiesPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="menu-text">Residential Proxies<small>Use different IP locations for each account</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="dataPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="menu-text">Data &amp; Storage<small>Manage contacts, logs and backups</small></span><span class="menu-chevron">&rsaquo;</span></button>
+          <button data-panel="generalPanel"><span class="menu-icon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span><span class="menu-text">General Settings<small>App, language and other preferences</small></span><span class="menu-chevron">&rsaquo;</span></button>
+        </section>
+
+        <section class="card settings-accounts-card">
+          <div class="card-head"><span class="card-head-icon icon-green"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span><div><h3>WhatsApp Accounts</h3><p class="muted">Add, select and manage your WhatsApp accounts.</p></div></div>
+          <div class="acct-actions">
+            <button id="settingsAddAccount" class="btn-purple-link">+ Add Account</button>
+            <button id="settingsLogoutAccount" class="btn-grey"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Logout Account</button>
+            <button id="settingsRemoveAccount" class="btn-red"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>Remove Account</button>
+          </div>
         </section>
 
         <section id="accountsPanel" class="card panel active"><h2>WhatsApp Accounts</h2>
@@ -234,7 +451,7 @@
           <div id="autoReplies"></div>
         </section>
 
-        <section id="webhookPanel" class="card panel"><h2>Webhook & API</h2>
+        <section id="webhookPanel" class="card panel"><h2>Webhook &amp; API</h2>
           <div class="row"><input id="webhookUrl" placeholder="https://your-site.com/webhook"><button id="saveWebhookBtn">Save</button><button id="testWebhookBtn">Test</button></div>
           <pre id="webhookResult"></pre>
         </section>
@@ -249,7 +466,7 @@
           <p id="proxyStatus" class="muted" role="status" aria-live="polite"></p>
         </section>
 
-        <section id="dataPanel" class="card panel"><h2>Data & Storage</h2>
+        <section id="dataPanel" class="card panel"><h2>Data &amp; Storage</h2>
           <div class="two-btns"><a class="button-link" href="/api/export/logs.csv">Export logs</a><button id="clearLogsBtn" class="danger">Logs clear karo</button></div>
           <div class="row"><input id="groupLink" placeholder="WhatsApp group link paste karo"><button id="inspectGroupLink">Check Group Link</button></div>
           <pre id="groupLinkResult"></pre>
@@ -274,20 +491,14 @@
     </main>
 
     <nav class="bottom-nav">
-      <div class="desktop-only sidebar-brand"><span class="logo">WA</span><div><b>WhatsApp</b><small>Agent Sender</small></div></div>
-      <button data-nav="dashboard" class="active">⌂ Dashboard</button>
-      <button data-nav="sender" class="desktop-only">➤ Send Message</button>
-      <button data-nav="campaigns">➤ Campaigns</button>
-      <button data-nav="accounts" class="desktop-only">▣ WhatsApp Accounts</button>
-      <button data-nav="contacts">👥 Contacts & Groups</button>
-      <button data-nav="settings" data-panel="templatesPanel" class="desktop-only">▤ Message Templates</button>
-      <button data-nav="settings" data-panel="autoReplyPanel" class="desktop-only">🤖 Auto Reply (Bot)</button>
-      <button data-nav="logs">📊 Logs & Reports</button>
-      <button data-nav="settings">⚙ Settings</button>
-      <div class="desktop-only sidebar-usage"><b>Usage</b><p>Messages: <span id="sidebarUsage">0</span></p><div class="progress"><i id="sidebarUsageBar" style="width:0%"></i></div><button id="sidebarReports">View Reports</button></div>
-      <div class="desktop-only sidebar-user"><span class="avatar">DJ</span><div><b>Devesh Jain</b><small>WhatsApp Agent Sender</small></div></div>
+      <button data-nav="dashboard" class="active"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Dashboard</span></button>
+      <button data-nav="campaigns"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v3a1 1 0 0 0 1 1h2l3.5 4.5c.6.8 1.8.3 1.8-.7V6.2c0-1-.9-1.5-1.6-.9L6 10H4a1 1 0 0 0-1 1z"/><path d="M17.5 8.5a5 5 0 0 1 0 7M20 6a8.5 8.5 0 0 1 0 12"/></svg><span>Campaigns</span></button>
+      <button data-nav="contacts"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.2 3.2-5 6.5-5s6 1.8 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.3 5 1.9 5.5 4.4"/></svg><span>Contacts &amp;<br>Groups</span></button>
+      <button data-nav="logs"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Logs &amp;<br>Reports</span></button>
+      <button data-nav="settings"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.83 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
     </nav>
   </div>
-  <script src="/app.js?v=20261206-mobilefix"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js?v=20261207-ui"></script>
 </body>
 </html>
