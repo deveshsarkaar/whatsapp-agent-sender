@@ -257,6 +257,9 @@
           <div class="grid2"><input id="seriesFrom" placeholder="Series start number"><input id="seriesTo" placeholder="Series end number"></div>
           <button id="previewSeries" class="full-btn">Series preview</button><div id="seriesPreview"></div>
           <div class="grid2"><label>Batch size<input id="addBatchSize" type="number" value="5"></label><label>Har kitne minute<input id="addIntervalMinutes" type="number" value="30"></label></div>
+          <div class="grid2"><label>Har number ke beech delay (second)<input id="addDelaySeconds" type="number" value="8" min="5"></label><label>Har batch ke baad pause (second)<input id="addBatchDelaySeconds" type="number" value="60" min="0"></label></div>
+          <p id="addDelayWarning" style="color:#b45309"></p>
+          <label class="check"><input id="inviteOnFail" type="checkbox" checked> Add na ho to group invite bhejo (privacy wale number ko)</label>
           <label class="check"><input id="consentConfirmed" type="checkbox"> In numbers ne join ki haan di hai</label>
           <button id="startAddJob" class="full-btn">Slow add schedule ON karo</button>
         </section>

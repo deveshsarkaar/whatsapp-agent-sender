@@ -6,7 +6,7 @@ const { sendToRecipients } = require('./src/sender');
 const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText } = require('./src/phone');
 const { parseCommand } = require('./src/commandParser');
 const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/proxies');
-const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets } = require('./src/groupTools');
+const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets, normalizeAddDelays } = require('./src/groupTools');
 const { readJson, writeJson, appendLog } = require('./src/store');
 
 const app = express();
@@ -98,10 +98,16 @@ async function runAddBatch(job) {
   if (!job.enabled || !job.remaining?.length) return;
   const batch = job.remaining.slice(0, job.batchSize);
   try {
-    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs });
+    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs, batchDelayMs: job.batchDelayMs, inviteOnFail: job.inviteOnFail !== false });
     const processed = new Set(results.map((r) => r.number));
     job.remaining = job.remaining.filter((number) => !processed.has(number));
     job.results = [...(job.results || []), ...results].slice(-500);
+    job.lastBatchSummary = {
+      added: results.filter((r) => r.status === 'added').length,
+      invited: results.filter((r) => r.status === 'invited').length,
+      failed: results.filter((r) => r.status === 'failed').length,
+      skipped: results.filter((r) => r.status === 'skipped').length
+    };
     job.group = group;
     job.lastRunAt = new Date().toISOString();
     job.updatedAt = job.lastRunAt;
@@ -348,7 +354,9 @@ app.post('/api/group-add-jobs', async (req, res) => {
       total: numbers.slice(0, 5000).length,
       batchSize: Math.max(1, Math.min(Number(req.body.batchSize) || 5, 10)),
       intervalMinutes: Math.max(5, Number(req.body.intervalMinutes) || 30),
-      delayMs: Math.max(5000, Number(req.body.delayMs) || 8000),
+      ...normalizeAddDelays(req.body),
+      inviteOnFail: req.body.inviteOnFail !== false,
+      lastBatchSummary: null,
       results: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()

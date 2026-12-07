@@ -66,6 +66,8 @@ Live WhatsApp sending is not tested by the unit tests; connect a test profile ma
 - Paste a WhatsApp group link in **Group link / Add numbers** and click **Group check karo**. The app reports whether that group is joined on the connected WhatsApp profile and whether the profile is admin/owner.
 - Add numbers from the Numbers/Excel box or from a number series (start number to end number). Preview the series before starting.
 - Slow add schedule requires the consent checkbox. It adds only a small batch at a time (max 10 per batch), waits between numbers, and repeats after the chosen interval until the list finishes or you press Stop. It runs only when the connected WhatsApp profile is admin/owner of that group.
+- Delays are configurable per job: delay between numbers (default 8s, server minimum 5s) and pause after each batch (default 60s). Setting either below 8s / 30s shows a ban-risk warning in the UI; low delays do not make adding safer, they increase the restriction risk.
+- Invite on fail (default ON): if a number cannot be added directly (e.g. privacy settings), the app sends that number a 1-to-1 message with the group invite link instead of failing silently. Each number's result is recorded separately as `added`, `invited`, `failed` or `skipped`, with the reason.
 - This lowers risk compared with bulk adding, but no method can guarantee that WhatsApp/Meta will never restrict a number or group. The safest route is invite-link opt-in with admin approval, or the official WhatsApp Business API for scale.
 
 ## Own groups, communities and channels

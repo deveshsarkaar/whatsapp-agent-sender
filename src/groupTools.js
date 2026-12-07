@@ -132,7 +132,68 @@ async function inspectGroupLink(manager, profileId, link) {
   };
 }
 
-async function addParticipantsBatch(manager, profileId, groupId, numbers, { delayMs = 8000 } = {}) {
+// Group-add delays: har number ke beech ka delay 5 second se kam nahi ho sakta
+// (server par bhi enforce hota hai) — isse kam delay ban risk badhata hai.
+const MIN_ADD_DELAY_MS = 5000;
+const DEFAULT_ADD_DELAY_MS = 8000;
+const DEFAULT_BATCH_DELAY_MS = 60000;
+const MAX_BATCH_DELAY_MS = 600000;
+const MAX_ADD_BATCH_SIZE = 10;
+
+function normalizeAddDelays(input = {}) {
+  const rawDelay = input.delayMs == null || input.delayMs === '' ? DEFAULT_ADD_DELAY_MS : Number(input.delayMs);
+  const delayMs = Math.max(MIN_ADD_DELAY_MS, Number.isFinite(rawDelay) ? rawDelay : DEFAULT_ADD_DELAY_MS);
+  const rawBatch = input.batchDelayMs == null || input.batchDelayMs === '' ? DEFAULT_BATCH_DELAY_MS : Number(input.batchDelayMs);
+  const batchDelayMs = Math.min(MAX_BATCH_DELAY_MS, Math.max(0, Number.isFinite(rawBatch) ? rawBatch : DEFAULT_BATCH_DELAY_MS));
+  return { delayMs, batchDelayMs };
+}
+
+// Kam delay par ban-risk warning (UI me bhi yahi thresholds dikhte hain).
+function addDelayWarning(input = {}) {
+  const { delayMs, batchDelayMs } = normalizeAddDelays(input);
+  if (delayMs < 8000) return 'Har number ke beech delay 8 second se kam hai — number ban hone ka risk badhega.';
+  if (batchDelayMs < 30000) return 'Batch ke baad ka pause 30 second se kam hai — number ban hone ka risk badhega.';
+  return null;
+}
+
+function isFatalAddError(message) {
+  return /disconnect|auth|not ready|closed|rate|spam|block/i.test(String(message || ''));
+}
+
+function inviteMessageForGroup(groupName, inviteLink) {
+  const name = groupName || 'is group';
+  return `Namaste! Aapko '${name}' group me add karne ki koshish ki thi, par aapki privacy setting ki wajah se add nahi ho paya. Join karne ke liye is link par click karein: ${inviteLink}`;
+}
+
+async function resolveGroupInviteLink(chat) {
+  if (typeof chat.getInviteCode === 'function') {
+    const code = await chat.getInviteCode();
+    if (code) return `https://chat.whatsapp.com/${code}`;
+  }
+  if (chat.inviteCode) return `https://chat.whatsapp.com/${chat.inviteCode}`;
+  return null;
+}
+
+// addParticipants ke result se ek number ka outcome nikalo.
+// whatsapp-web.js kabhi throw karta hai, kabhi per-participant status array deta hai.
+function classifyAddResult(result) {
+  if (Array.isArray(result) && result.length) {
+    const bad = result.find((entry) => {
+      const status = Number(entry?.status ?? entry?.code ?? 200);
+      return Number.isFinite(status) && status !== 200 && status !== 201;
+    });
+    if (bad) return { ok: false, reason: `Add nahi hua (status ${bad.status ?? bad.code})` };
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+async function addParticipantsBatch(manager, profileId, groupId, numbers, options = {}) {
+  const { delayMs, batchDelayMs } = normalizeAddDelays(options);
+  const inviteOnFail = options.inviteOnFail !== false;
+  const sleepFn = typeof options.sleep === 'function'
+    ? options.sleep
+    : (ms) => new Promise((resolve) => setTimeout(resolve, Number(ms)));
   const client = await manager.ensureReady(profileId);
   const chat = await client.getChatById(groupId);
   if (!chat || !chat.isGroup) throw new Error('Group not found');
@@ -142,6 +203,26 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, { dela
   if (typeof chat.addParticipants !== 'function') throw new Error('addParticipants is whatsapp-web.js version me available nahi hai');
   const existing = new Set((chat.participants || []).map((p) => participantId(p)));
   const results = [];
+  let inviteLink = null;
+  let inviteLinkTried = false;
+  let attempted = false;
+  let fatalBreak = false;
+
+  async function tryInvite(number, chatId, reason) {
+    if (!inviteOnFail) return { number, status: 'failed', reason };
+    try {
+      if (!inviteLinkTried) {
+        inviteLinkTried = true;
+        inviteLink = await resolveGroupInviteLink(chat);
+      }
+      if (!inviteLink) return { number, status: 'failed', reason: `${reason}; group invite link nahi mila` };
+      await client.sendMessage(chatId, inviteMessageForGroup(summary.name, inviteLink));
+      return { number, status: 'invited', reason, inviteLink };
+    } catch (inviteError) {
+      return { number, status: 'failed', reason: `${reason}; invite bhi nahi bheja: ${inviteError.message}` };
+    }
+  }
+
   for (const number of numbers) {
     const chatId = phoneToChatId(number);
     if (!chatId) {
@@ -152,16 +233,28 @@ async function addParticipantsBatch(manager, profileId, groupId, numbers, { dela
       results.push({ number, status: 'skipped', reason: 'Already in group' });
       continue;
     }
+    attempted = true;
     try {
       const result = await chat.addParticipants([chatId]);
-      results.push({ number, status: 'added_or_requested', result: result ? String(JSON.stringify(result)).slice(0, 500) : null });
+      const classified = classifyAddResult(result);
+      if (classified.ok) {
+        results.push({ number, status: 'added', result: result ? String(JSON.stringify(result)).slice(0, 500) : null });
+      } else {
+        results.push(await tryInvite(number, chatId, classified.reason));
+      }
     } catch (error) {
-      results.push({ number, status: 'failed', reason: error.message });
-      if (/disconnect|auth|not ready|closed|rate|spam|block/i.test(error.message)) break;
+      if (isFatalAddError(error.message)) {
+        results.push({ number, status: 'failed', reason: error.message });
+        fatalBreak = true;
+        break;
+      }
+      results.push(await tryInvite(number, chatId, error.message));
     }
-    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, Number(delayMs)));
+    if (delayMs > 0) await sleepFn(delayMs);
   }
+  // Batch ke baad ka extra pause — agle batch se pehle ka gap.
+  if (attempted && !fatalBreak && batchDelayMs > 0) await sleepFn(batchDelayMs);
   return { group: summary, results };
 }
 
-module.exports = { parseInviteCode, generateNumberSeries, inspectGroupLink, addParticipantsBatch, summarizeGroup, summarizeTarget, listTargets };
+module.exports = { parseInviteCode, generateNumberSeries, inspectGroupLink, addParticipantsBatch, summarizeGroup, summarizeTarget, listTargets, normalizeAddDelays, addDelayWarning, inviteMessageForGroup, resolveGroupInviteLink, isFatalAddError, MIN_ADD_DELAY_MS, DEFAULT_ADD_DELAY_MS, DEFAULT_BATCH_DELAY_MS, MAX_ADD_BATCH_SIZE };
