@@ -100,6 +100,8 @@
         <section class="card">
           <div class="row add-account-form"><input id="profileName" type="text" autocomplete="off" placeholder="Account name, jaise Main Business"><input id="profilePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone with country code, jaise +91..."><button type="button" id="addProfile">Add account</button></div>
           <p id="addAccountStatus" class="muted" role="status" aria-live="polite"></p>
+          <div class="row"><select id="profileProxySelect"><option value="">Random proxy (koi bhi enabled)</option></select><button type="button" id="assignProxyBtn">Active account ko proxy do</button></div>
+          <p class="muted">Proxy agli baar connect ya reconnect par lagega; chalu account apne aap restart nahi hota. Proxy nahi hai to account VPS ke IP se chalega.</p>
           <div id="profiles"></div>
           <div class="stats"><div><b id="acctTotal">0</b><span>Total Accounts</span></div><div><b id="acctConnected">0</b><span>Connected</span></div><div><b id="acctDisconnected">0</b><span>Disconnected</span></div></div>
         </section>
@@ -204,6 +206,7 @@
           <button data-panel="sendingPanel">Sending Settings<small>Speed, delay, retry and behavior</small></button>
           <button data-panel="autoReplyPanel">Auto Reply (Bot)<small>Set auto replies for incoming messages</small></button>
           <button data-panel="webhookPanel">Webhook & API<small>Integrate with your own apps/workflows</small></button>
+          <button data-panel="proxiesPanel">Residential Proxies<small>Har account ko alag IP / location se chalao</small></button>
           <button data-panel="dataPanel">Data & Storage<small>Manage contacts, logs and backups</small></button>
           <button data-panel="generalPanel">General Settings<small>App, language and other preferences</small></button>
         </section>
@@ -234,6 +237,16 @@
         <section id="webhookPanel" class="card panel"><h2>Webhook & API</h2>
           <div class="row"><input id="webhookUrl" placeholder="https://your-site.com/webhook"><button id="saveWebhookBtn">Save</button><button id="testWebhookBtn">Test</button></div>
           <pre id="webhookResult"></pre>
+        </section>
+
+        <section id="proxiesPanel" class="card panel"><h2>Residential Proxies</h2>
+          <p class="muted">Residential proxy ek paid service hai — Bright Data, Oxylabs ya Smartproxy se khareedna padta hai. App ke saath koi proxy nahi milta. Proxy add karo, phir account ko assign karo; agli baar connect ya reconnect par WhatsApp ko wahi IP/location dikhega. Isse block ka risk kam hota hai, khatam nahi hota.</p>
+          <div class="grid2"><input id="proxyHost" placeholder="Host, jaise brd.superproxy.io" autocomplete="off"><input id="proxyPort" type="number" placeholder="Port, jaise 22225"></div>
+          <div class="grid2"><input id="proxyUser" placeholder="Username" autocomplete="off"><input id="proxyPass" type="password" placeholder="Password" autocomplete="off"></div>
+          <div class="grid2"><input id="proxyCountry" placeholder="Country, jaise IN / US" autocomplete="off"><input id="proxyCity" placeholder="City (optional)" autocomplete="off"></div>
+          <div class="row"><input id="proxyLabel" placeholder="Label (optional)" autocomplete="off"><button id="addProxyBtn">Proxy add karo</button></div>
+          <div id="proxies"></div>
+          <p id="proxyStatus" class="muted" role="status" aria-live="polite"></p>
         </section>
 
         <section id="dataPanel" class="card panel"><h2>Data & Storage</h2>

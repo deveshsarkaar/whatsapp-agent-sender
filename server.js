@@ -5,6 +5,7 @@ const { WhatsAppManager } = require('./src/whatsappManager');
 const { sendToRecipients } = require('./src/sender');
 const { extractPhonesFromText, extractPhonesFromWorkbookBuffer, extractPhonesFromCsvText } = require('./src/phone');
 const { parseCommand } = require('./src/commandParser');
+const { validateProxyInput, sanitizeProxy, sanitizeProxies } = require('./src/proxies');
 const { inspectGroupLink, generateNumberSeries, addParticipantsBatch, listTargets } = require('./src/groupTools');
 const { readJson, writeJson, appendLog } = require('./src/store');
 
@@ -25,6 +26,25 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 function activeProfileId(req) {
   return req.body?.profileId || req.query?.profileId || manager.profiles().activeProfileId;
+}
+
+// Settings as sent to the UI: proxy passwords are stripped, so a state
+// dump / Raw Status view never leaks them.
+function publicSettings() {
+  const settings = readJson('settings.json', {});
+  return { ...settings, proxies: sanitizeProxies(settings.proxies) };
+}
+
+function readProxies() {
+  const settings = readJson('settings.json', {});
+  return Array.isArray(settings.proxies) ? settings.proxies : [];
+}
+
+function writeProxies(proxies) {
+  const settings = readJson('settings.json', {});
+  settings.proxies = proxies;
+  writeJson('settings.json', settings);
+  return proxies;
 }
 
 async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun = false, delayMs = 4000, randomDelayMs = 0, maxRecipients = 50 }) {
@@ -122,7 +142,8 @@ app.get('/api/state', async (req, res) => {
     addJobs: readJson('add-jobs.json', []),
     templates: readJson('templates.json', []),
     savedLists: readJson('saved-lists.json', []),
-    settings: readJson('settings.json', {}),
+    settings: publicSettings(),
+    proxies: sanitizeProxies(readProxies()),
     autoReplies: readJson('auto-replies.json', []),
     logs: readJson('logs.json', []).slice(-200)
   });
@@ -152,8 +173,50 @@ app.delete('/api/saved-lists/:id', (req, res) => {
 });
 
 app.post('/api/settings', (req, res) => {
-  const settings = { ...readJson('settings.json', {}), ...req.body, updatedAt: new Date().toISOString() };
+  // Proxies are managed only via /api/proxies: a settings save carrying
+  // the sanitised (password-stripped) proxy list must never overwrite
+  // the stored passwords.
+  const { proxies: _ignored, ...body } = req.body || {};
+  const settings = { ...readJson('settings.json', {}), ...body, updatedAt: new Date().toISOString() };
   writeJson('settings.json', settings); res.json(settings);
+});
+
+// --- Residential proxies (paid third-party service, not included) ---
+// Passwords are stored in data/settings.json and never returned: every
+// response goes through sanitizeProxy(). A proxy only takes effect on
+// the next profile start / reconnect.
+app.get('/api/proxies', (req, res) => {
+  res.json(sanitizeProxies(readProxies()));
+});
+
+app.post('/api/proxies', (req, res) => {
+  try {
+    const proxy = validateProxyInput(req.body || {});
+    const proxies = readProxies();
+    proxies.push(proxy);
+    writeProxies(proxies);
+    res.json(sanitizeProxy(proxy));
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.delete('/api/proxies/:id', (req, res) => {
+  const proxies = readProxies().filter((p) => p.id !== req.params.id);
+  writeProxies(proxies);
+  // Profiles that pointed at the deleted proxy fall back to random.
+  const data = manager.profiles();
+  let changed = false;
+  for (const profile of data.profiles || []) {
+    if (profile.proxyId === req.params.id) { profile.proxyId = null; changed = true; }
+  }
+  if (changed) manager.saveProfiles(data);
+  res.json({ ok: true });
+});
+
+app.post('/api/profiles/:id/proxy', (req, res) => {
+  try {
+    const profile = manager.setProfileProxy(req.params.id, req.body.proxyId || null);
+    res.json(profile);
+  } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.post('/api/auto-replies', (req, res) => {
@@ -376,6 +439,13 @@ app.delete('/api/schedules/:id', (req, res) => {
 
 const port = process.env.PORT || 3000;
 if (require.main === module) {
+  // Restore previously-linked WhatsApp sessions on (re)start, then keep
+  // them alive: a 60s keepalive probes each connected client and the
+  // manager auto-reconnects transient drops with backoff. A forced
+  // logout / auth failure is never faked as connected — it surfaces as
+  // "relink needed" (QR / pairing code) in /api/state.
+  manager.autoStartSavedProfiles().catch(() => {});
+  manager.startKeepalive();
   for (const schedule of readJson('schedules.json', [])) {
     if (schedule.enabled !== false) startSchedule(schedule);
   }

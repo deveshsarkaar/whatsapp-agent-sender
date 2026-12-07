@@ -26,6 +26,24 @@ Open `http://localhost:3000`.
 - **Schedule:** set repeat minutes and click **Start schedule**. Once ON, it keeps running on its own at that interval without asking permission every run, including after the app/server restarts, until you press **Stop** for that schedule. Press **Start** in the schedule list to turn a stopped schedule back ON.
 - **Agent command:** type commands like `VIP aur Online Sallutions groups me ye message har 2 ghante bhejo: ...`; the app shows what it understood before you send.
 
+## Residential proxies (alag IP / location per account)
+
+WhatsApp Web har linked session ko us IP se dekhta hai jahan se browser chalta hai. Agar saare accounts ek hi VPS IP se chalte hain, to WhatsApp/Meta ko ek hi device/IP se bahut saara kaam dikhta hai — isse block / logout ka risk badhta hai.
+
+- **App me koi proxy nahi milta.** Residential proxy ek paid third-party service hai (jaise Bright Data, Oxylabs, Smartproxy). Wahan se plan khareedo — wahan se host, port, username aur password milta hai.
+- Settings > **Residential Proxies** me proxy add karo (host, port, username, password, country jaise `IN`, city optional).
+- WhatsApp Accounts page par active account ko proxy assign karo, ya khali chhodo to har baar random enabled proxy use hoga.
+- Proxy agli baar connect ya reconnect par lagta hai. Reconnect par app dusre enabled proxy par rotate karta hai (jab ek se zyada hon).
+- Har profile start par user-agent bhi random hota hai, aur proxy ke country ke hisaab se timezone/locale set hota hai (jaise `IN` → Asia/Kolkata).
+- Proxy password `data/settings.json` me save hota hai aur kabhi log ya API response me nahi dikhta.
+- **Honest limit:** proxy risk kam karta hai, khatam nahi karta. WhatsApp phir bhi force logout, restriction ya ban kar sakta hai — khaas taur par bulk/identical messages par. Free proxy ya datacenter proxy se residential jaisa fayda mat expect karo.
+
+## Browser fingerprint (har profile alag device jaisa dikhe)
+
+Har profile ke liye ek stable fingerprint banta hai aur `data/fingerprints.json` me save hota hai: user-agent (Chrome Windows/Mac list se), viewport size, platform, timezone aur locale. Profile start hote waqt wahi saved fingerprint use hota hai — har restart par naya random nahi banta, warna WhatsApp ko har baar naya device lagega. Accounts page par har profile ke neeche uska fingerprint label dikhta hai, taaki dekh sako har profile alag hai. Proxy country mile to fingerprint ki timezone/locale usi country se match karti hai.
+
+**Honest limit:** ye browser fingerprint randomisation hai, WhatsApp ka asli device ID / phone hardware ID nahi badalta — phone-side device identity wahi rehti hai, ye sirf Web session ko alag dikhata hai.
+
 ## Safety
 
 - Use dry-run first.

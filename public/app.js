@@ -1,10 +1,11 @@
-let state = { profiles: [], activeProfileId: null, schedules: [], addJobs: [], templates: [], savedLists: [], settings: {}, autoReplies: [], logs: [] };
+let state = { profiles: [], activeProfileId: null, schedules: [], addJobs: [], templates: [], savedLists: [], settings: {}, proxies: [], autoReplies: [], logs: [] };
 let uploadedNumbers = [];
 let campaignFilter = 'all';
 let logFilter = 'all';
 let logTab = 'message';
 let settingsLoaded = false;
 let lastProfilesHtml = '';
+let lastProxiesHtml = '';
 let lastConnectHtml = '';
 let refreshTimer = null;
 let lastConnectedProfileId = null;
@@ -139,9 +140,57 @@ function renderLists() {
   document.getElementById('autoReplies').innerHTML = (state.autoReplies || []).map((r) => `<div class="list-card"><b>${r.keyword}</b> → ${r.reply}<br><small>${r.enabled === false ? 'OFF' : 'ON'}</small><div class="row"><button onclick="toggleAutoReply('${r.id}')">${r.enabled === false ? 'ON karo' : 'OFF karo'}</button><button class="danger" onclick="deleteAutoReply('${r.id}')">Delete</button></div></div>`).join('') || 'Auto reply rule nahi hai';
   document.getElementById('recipientSummary').textContent = `${selectedGroups().length} groups/channels selected, ${uploadedNumbers.length} uploaded numbers`;
 }
+function renderProxies() {
+  const box = document.getElementById('proxies');
+  if (!box) return;
+  const proxies = state.proxies || [];
+  const html = proxies.map((p) => {
+    const place = [p.country, p.city].filter(Boolean).join(' / ');
+    const name = p.label || place || `${p.host}:${p.port}`;
+    return `<div class="list-card"><b>${name}</b><br><small>${p.host}:${p.port}${place ? ` · ${place}` : ''}${p.hasPassword ? ' · password saved' : ' · no password'}${p.enabled === false ? ' · OFF' : ''}</small><div class="row"><button class="danger" onclick="deleteProxy('${p.id}')">Delete</button></div></div>`;
+  }).join('') || 'Proxy nahi hai. Upar se add karo — proxy provider se khareeda hua host/port/username/password chahiye.';
+  if (html !== lastProxiesHtml) {
+    box.innerHTML = html;
+    lastProxiesHtml = html;
+  }
+  const select = document.getElementById('profileProxySelect');
+  if (select) {
+    const active = state.profiles.find((p) => p.id === state.activeProfileId);
+    const current = active?.proxyId || '';
+    const options = `<option value="">Random proxy (koi bhi enabled)</option>` + proxies.map((p) => `<option value="${p.id}" ${p.id === current ? 'selected' : ''}>${p.label || [p.country, p.city].filter(Boolean).join(' / ') || p.host}:${p.port}</option>`).join('');
+    if (select.dataset.options !== options) {
+      select.innerHTML = options;
+      select.dataset.options = options;
+    }
+    select.value = current;
+  }
+}
+async function addProxyFromForm() {
+  const status = document.getElementById('proxyStatus');
+  try {
+    const proxy = await api('/api/proxies', { method: 'POST', body: JSON.stringify({ host: document.getElementById('proxyHost').value.trim(), port: Number(document.getElementById('proxyPort').value), username: document.getElementById('proxyUser').value.trim(), password: document.getElementById('proxyPass').value, country: document.getElementById('proxyCountry').value.trim(), city: document.getElementById('proxyCity').value.trim(), label: document.getElementById('proxyLabel').value.trim() }) });
+    if (status) status.textContent = 'Proxy add ho gaya. Ab account ko assign karo.';
+    await refresh();
+    return proxy;
+  } catch (error) {
+    if (status) status.textContent = `Proxy add nahi hua: ${error.message}`;
+    throw error;
+  }
+}
+async function deleteProxy(id) { await fetch(`/api/proxies/${id}`, { method: 'DELETE' }); refresh(); }
+async function assignProxyToActive() {
+  const status = document.getElementById('proxyStatus');
+  const id = activeId();
+  if (!id) { setAddStatus('Pehle account add karo.'); return; }
+  const proxyId = document.getElementById('profileProxySelect').value || null;
+  await api(`/api/profiles/${id}/proxy`, { method: 'POST', body: JSON.stringify({ proxyId }) });
+  setAddStatus(proxyId ? 'Proxy assign ho gaya. Agli baar connect/reconnect par lagega.' : 'Proxy hat gaya — ab random enabled proxy use hoga.');
+  refresh();
+}
 async function refresh() {
   state = await api('/api/state');
   renderProfiles();
+  renderProxies();
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
   document.getElementById('connectionPill').textContent = isConnected(active) ? '● Connected' : active && ['starting', 'qr', 'pairing_code'].includes(active.status) ? '● Connecting' : '● Not Connected';
   if (isConnected(active) && lastConnectedProfileId !== active.id) {
@@ -213,7 +262,7 @@ function renderDashboard() {
   }
 }
 function renderProfiles() {
-  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${isConnected(p) ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${isConnected(p) ? 'running' : ''}">${connectionLabel(p)}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : ''}${p.status === 'pairing_code' && !p.pairingCode ? '<p class="qr-status">Number code ban raha hai...</p>' : ''}${p.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${isConnected(p) ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${isConnected(p) ? 'running' : ''}">${connectionLabel(p)}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.currentProxyLabel ? `<small>Proxy: ${p.currentProxyLabel}</small>` : ''}${p.currentFingerprint?.label ? `<small>Fingerprint: ${p.currentFingerprint.label}</small>` : ''}${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : ''}${p.status === 'pairing_code' && !p.pairingCode ? '<p class="qr-status">Number code ban raha hai...</p>' : ''}${p.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
   if (profilesHtml !== lastProfilesHtml) {
     document.getElementById('profiles').innerHTML = profilesHtml;
     lastProfilesHtml = profilesHtml;
@@ -386,6 +435,8 @@ document.getElementById('saveGeneralBtn').onclick = async () => { await api('/ap
 document.getElementById('saveAutoReplyBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: autoKeyword.value, reply: autoReplyText.value }) }); refresh(); };
 document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook save ho gaya'; refresh(); };
 document.getElementById('testWebhookBtn').onclick = async () => { const data = await api('/api/webhook/test', { method: 'POST', body: JSON.stringify({ url: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = JSON.stringify(data, null, 2); };
+document.getElementById('addProxyBtn').onclick = () => addProxyFromForm().catch(() => {});
+document.getElementById('assignProxyBtn').onclick = () => assignProxyToActive().catch((e) => setAddStatus(`Proxy assign nahi hua: ${e.message}`));
 document.getElementById('clearLogsBtn').onclick = async () => { await api('/api/data/clear-logs', { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('inspectGroupLink').onclick = async () => { const data = await api('/api/group-link/inspect', { method: 'POST', body: JSON.stringify({ profileId: activeId(), link: document.getElementById('groupLink').value }) }); document.getElementById('groupLinkResult').textContent = JSON.stringify(data, null, 2); if (data.id) document.getElementById('addGroupId').value = data.id; };
 document.getElementById('previewSeries').onclick = async () => { const data = await api('/api/contact-series/preview', { method: 'POST', body: JSON.stringify({ from: document.getElementById('seriesFrom').value, to: document.getElementById('seriesTo').value, limit: 20 }) }); document.getElementById('seriesPreview').textContent = `Total ${data.total} numbers. Pehle: ${(data.numbers || []).join(', ')}${data.truncated ? ' ...' : ''}`; };
