@@ -62,9 +62,9 @@ async function sendToRecipients({
       results.push({ status: 'skipped', label: recipient.label || recipient.id, reason: `Daily limit ${stepBan.dailyLimit} reached` });
       continue;
     }
-    // Groups and Sender IDs (@lid) are already full chat IDs and are
+    // Groups and Chat IDs (@lid) are already full chat IDs and are
     // sent to exactly as-is. Phone numbers become <digits>@c.us.
-    // A Sender ID is never converted to a phone number.
+    // A Chat ID is never converted to a phone number.
     const chatId = recipient.type === 'number' ? phoneToChatId(recipient.id) : recipient.id;
     const label = recipient.label || recipient.id;
     if (!chatId) {

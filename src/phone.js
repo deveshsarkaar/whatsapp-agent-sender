@@ -10,7 +10,7 @@ function normalizePhone(value) {
 }
 
 function extractPhonesFromText(text) {
-  // Sender IDs (@lid) are not phone numbers: strip them first so their
+  // Chat IDs (@lid) are not phone numbers: strip them first so their
   // digits are never misread as a phone number.
   const cleaned = String(text || '').replace(/\d{6,25}@lid/gi, ' ');
   const found = new Set();
@@ -22,15 +22,15 @@ function extractPhonesFromText(text) {
   return [...found];
 }
 
-// --- WhatsApp Sender IDs (@lid) ---
+// --- WhatsApp Chat IDs (@lid) ---
 //
-// Since WhatsApp's LID rollout, every account also has a Sender ID: a
+// Since WhatsApp's LID rollout, every account also has a Chat ID: a
 // long numeric id followed by @lid (for example 123456789012345@lid).
 // It identifies the same person as their phone number, but it is NOT a
 // phone number — it must be sent to exactly as-is, never converted to
 // @c.us and never treated as a phone number. Only an explicit @lid
-// suffix counts as a Sender ID; bare digits are always read as phone
-// numbers, never as Sender IDs.
+// suffix counts as a Chat ID; bare digits are always read as phone
+// numbers, never as Chat IDs.
 function normalizeSenderId(value) {
   if (value === null || value === undefined) return null;
   const match = String(value).trim().toLowerCase().match(/^(\d{6,25})@lid$/);

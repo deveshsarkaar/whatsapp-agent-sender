@@ -85,7 +85,7 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
   const recipients = [
     ...groupIds.map((id) => ({ type: 'group', id, label: id })),
     ...numbers.map((number) => ({ type: 'number', id: number, label: number })),
-    // Sender IDs (@lid) go through the exact same send pipeline as
+    // Chat IDs (@lid) go through the exact same send pipeline as
     // numbers — variants, anti-ban delays, batch breaks, typing
     // simulation, daily limit and the Live Delay Timer all apply.
     ...senderIds.map((id) => ({ type: 'lid', id, label: id }))
@@ -427,8 +427,8 @@ app.post('/api/variants', (req, res) => {
   res.json(generateVariants(message, count));
 });
 
-app.post('/api/upload-sender-ids', upload.single('file'), (req, res) => {
-  // Upload an Excel / CSV / text file of WhatsApp Sender IDs (@lid).
+app.post('/api/upload-chat-ids', upload.single('file'), (req, res) => {
+  // Upload an Excel / CSV / text file of WhatsApp Chat IDs (@lid).
   // Only explicit ...@lid values are read; plain numbers in the file
   // are ignored here (use Upload file for numbers instead).
   try {
@@ -444,7 +444,7 @@ app.post('/api/upload-sender-ids', upload.single('file'), (req, res) => {
 app.post('/api/send', async (req, res) => {
   try {
     const numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
-    // Sender IDs come from the uploaded list, the Sender IDs box, or
+    // Chat IDs come from the uploaded list, the Chat IDs box, or
     // pasted @lid values inside the numbers box.
     const senderIds = [...new Set([
       ...(req.body.senderIds || []),

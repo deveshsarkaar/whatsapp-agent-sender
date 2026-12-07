@@ -11,7 +11,7 @@ test('normalizeSenderId accepts only explicit @lid values', () => {
   assert.equal(normalizeSenderId('123456789012345@lid'), '123456789012345@lid');
   assert.equal(normalizeSenderId('123456789012345@LID'), '123456789012345@lid');
   assert.equal(normalizeSenderId('  123456789012345@lid  '), '123456789012345@lid');
-  // Bare digits are phone numbers, never Sender IDs.
+  // Bare digits are phone numbers, never Chat IDs.
   assert.equal(normalizeSenderId('9876543210'), null);
   assert.equal(normalizeSenderId('123456789012345'), null);
   assert.equal(normalizeSenderId('123456789012345@c.us'), null);
@@ -27,14 +27,14 @@ test('extractSenderIdsFromText finds @lid values and dedupes', () => {
   assert.deepEqual(extractSenderIdsFromText('call 9876543210'), []);
 });
 
-test('a Sender ID is never misread as a phone number', () => {
+test('a Chat ID is never misread as a phone number', () => {
   assert.deepEqual(extractPhonesFromText('123456789012345@lid'), []);
   assert.deepEqual(extractPhonesFromText('reach 123456789012345@lid or 9876543210'), ['+919876543210']);
 });
 
 test('extractSenderIdsFromWorkbookBuffer reads @lid cells', () => {
   const sheet = XLSX.utils.aoa_to_sheet([
-    ['Name', 'Sender ID'],
+    ['Name', 'Chat ID'],
     ['A', '111111111111111@lid'],
     ['B', '222222222222222@lid'],
     ['C', '9876543210']
