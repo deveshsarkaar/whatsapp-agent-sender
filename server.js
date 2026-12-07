@@ -218,6 +218,32 @@ app.delete('/api/proxies/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/proxies/:id/test', async (req, res) => {
+  // Real connection check: fetch the public IP through this proxy and
+  // report the IP the internet sees. The proxy URL (with password) is
+  // built in memory only — never logged and never returned.
+  const proxy = readProxies().find((p) => p.id === req.params.id);
+  if (!proxy) return res.status(404).json({ error: 'Proxy not found' });
+  let ProxyAgent;
+  try {
+    ({ ProxyAgent } = require('proxy-agent'));
+  } catch {
+    return res.status(501).json({ error: 'Proxy test is not available on this server' });
+  }
+  const scheme = proxy.protocol === 'socks5' ? 'socks5' : proxy.protocol === 'https' ? 'https' : 'http';
+  const auth = proxy.username && proxy.password ? `${encodeURIComponent(proxy.username)}:${encodeURIComponent(proxy.password)}@` : '';
+  const proxyUrl = `${scheme}://${auth}${proxy.host}:${proxy.port}`;
+  const started = Date.now();
+  try {
+    const response = await fetch('http://api.ipify.org?format=json', { dispatcher: new ProxyAgent(proxyUrl), signal: AbortSignal.timeout(15000) });
+    if (!response.ok) return res.json({ ok: false, error: `Test server replied HTTP ${response.status}` });
+    const data = await response.json();
+    res.json({ ok: true, ip: data.ip || null, ms: Date.now() - started });
+  } catch (error) {
+    res.json({ ok: false, error: 'Proxy connection failed (host/port/auth or network)' });
+  }
+});
+
 app.post('/api/profiles/:id/proxy', (req, res) => {
   try {
     const profile = manager.setProfileProxy(req.params.id, req.body.proxyId || null);

@@ -93,6 +93,18 @@ function validateProxyInput(body = {}) {
   const country = String(body.country || '').trim().toUpperCase().slice(0, 2);
   const city = String(body.city || '').trim();
   const label = String(body.label || '').trim();
+  // Protocol: how the browser talks to the proxy. HTTP is the default
+  // most residential sellers use; SOCKS5 sellers need socks5://, HTTPS
+  // sellers need https://. Stored so buildProxyClientOptions can use it.
+  const protocolRaw = String(body.protocol || 'http').trim().toLowerCase();
+  const protocol = ['http', 'https', 'socks5'].includes(protocolRaw) ? protocolRaw : null;
+  if (!protocol) throw new Error('Proxy protocol HTTP, HTTPS ya SOCKS5 hona chahiye');
+  // Session type is provider-side behaviour, stored as metadata: sticky
+  // keeps the same proxy IP for the profile (reconnect does not rotate
+  // away from a sticky proxy); rotating allows the reconnect rotation.
+  // Old proxies without a sessionType keep the old rotate behaviour.
+  const sessionRaw = String(body.sessionType || 'sticky').trim().toLowerCase();
+  const sessionType = ['sticky', 'rotating'].includes(sessionRaw) ? sessionRaw : 'sticky';
   return {
     id: `proxy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     host,
@@ -102,6 +114,8 @@ function validateProxyInput(body = {}) {
     country,
     city,
     label,
+    protocol,
+    sessionType,
     enabled: body.enabled !== false,
     createdAt: new Date().toISOString()
   };
@@ -115,7 +129,10 @@ function enabledProxies(proxies) {
 // - assigned proxy (by id) wins, but only if it exists and is enabled;
 // - otherwise a random enabled proxy;
 // - null when no enabled proxy exists (profile then uses the VPS IP).
+// Assigned id 'none' is an explicit "no proxy, use the VPS IP" choice:
+// it must NOT fall back to a random proxy.
 function pickProxy(proxies, assignedId, randomFn = Math.random) {
+  if (assignedId === 'none') return null;
   const enabled = enabledProxies(proxies);
   if (!enabled.length) return null;
   if (assignedId) {
@@ -143,7 +160,10 @@ function buildProxyClientOptions(proxy, randomFn = Math.random) {
   const userAgent = randomUserAgent(randomFn);
   const timezone = timezoneForCountry(proxy.country);
   const locale = localeForCountry(proxy.country);
-  const args = [`--proxy-server=http://${proxy.host}:${proxy.port}`];
+  // Scheme follows the proxy's protocol: most residential sellers are
+  // HTTP; SOCKS5 sellers need socks5://, HTTPS sellers https://.
+  const scheme = proxy.protocol === 'socks5' ? 'socks5' : proxy.protocol === 'https' ? 'https' : 'http';
+  const args = [`--proxy-server=${scheme}://${proxy.host}:${proxy.port}`];
   if (locale) args.push(`--lang=${locale}`);
   const options = { args, userAgent, timezone, locale, proxy };
   if (proxy.username && proxy.password) {

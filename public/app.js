@@ -46,19 +46,19 @@ async function addAccountFromForm() {
   const name = nameInput.value.trim();
   const phone = phoneInput.value.trim();
   if (!name && !phone) {
-    setAddStatus('Pehle account name ya phone number likho.');
+    setAddStatus('Enter an account name or phone number first.');
     focusAddAccountForm();
     return null;
   }
   button.disabled = true;
-  setAddStatus('Account add ho raha hai...');
+  setAddStatus('Adding account...');
   try {
     const profile = await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: name || 'Main WhatsApp', phone }) });
     await refresh();
-    setAddStatus('Account add ho gaya. Ab us account par QR Connect ya Number Code bhejo dabao.');
+    setAddStatus('Account added. Now tap QR Connect or Enter Number Code on that account.');
     return profile;
   } catch (error) {
-    setAddStatus(`Account add nahi hua: ${error.message}`);
+    setAddStatus(`Account could not be added: ${error.message}`);
     throw error;
   } finally {
     button.disabled = false;
@@ -226,7 +226,7 @@ function renderProxies() {
   const html = proxies.map((p) => {
     const place = [p.country, p.city].filter(Boolean).join(' / ');
     const name = p.label || place || `${p.host}:${p.port}`;
-    return `<div class="list-card"><b>${name}</b><br><small>${p.host}:${p.port}${place ? ` · ${place}` : ''}${p.hasPassword ? ' · password saved' : ' · no password'}${p.enabled === false ? ' · OFF' : ''}</small><div class="row"><button class="danger" onclick="deleteProxy('${p.id}')">Delete</button></div></div>`;
+    return `<div class="list-card"><b>${name}</b><br><small>${p.host}:${p.port}${place ? ` · ${place}` : ''}${p.protocol ? ` · ${(p.protocol || '').toUpperCase()}` : ''}${p.sessionType ? ` · ${p.sessionType}` : ''}${p.hasPassword ? ' · password saved' : ' · no password'}${p.enabled === false ? ' · OFF' : ''}</small><div class="row"><button class="danger" onclick="deleteProxy('${p.id}')">Delete</button></div></div>`;
   }).join('') || 'Proxy nahi hai. Upar se add karo — proxy provider se khareeda hua host/port/username/password chahiye.';
   if (html !== lastProxiesHtml) {
     box.innerHTML = html;
@@ -236,13 +236,14 @@ function renderProxies() {
   if (select) {
     const active = state.profiles.find((p) => p.id === state.activeProfileId);
     const current = active?.proxyId || '';
-    const options = `<option value="">Random proxy (koi bhi enabled)</option>` + proxies.map((p) => `<option value="${p.id}" ${p.id === current ? 'selected' : ''}>${p.label || [p.country, p.city].filter(Boolean).join(' / ') || p.host}:${p.port}</option>`).join('');
+    const options = `<option value="">Random Proxy</option><option value="none">No proxy (VPS IP)</option>` + proxies.map((p) => `<option value="${p.id}" ${p.id === current ? 'selected' : ''}>${p.label || [p.country, p.city].filter(Boolean).join(' / ') || p.host}:${p.port}</option>`).join('');
     if (select.dataset.options !== options) {
       select.innerHTML = options;
       select.dataset.options = options;
     }
     select.value = current;
   }
+  renderAcctProxies();
 }
 async function addProxyFromForm() {
   const status = document.getElementById('proxyStatus');
@@ -260,11 +261,107 @@ async function deleteProxy(id) { await fetch(`/api/proxies/${id}`, { method: 'DE
 async function assignProxyToActive() {
   const status = document.getElementById('proxyStatus');
   const id = activeId();
-  if (!id) { setAddStatus('Pehle account add karo.'); return; }
+  if (!id) { setAddStatus('Add an account first.'); return; }
   const proxyId = document.getElementById('profileProxySelect').value || null;
   await api(`/api/profiles/${id}/proxy`, { method: 'POST', body: JSON.stringify({ proxyId }) });
-  setAddStatus(proxyId ? 'Proxy assign ho gaya. Agli baar connect/reconnect par lagega.' : 'Proxy hat gaya — ab random enabled proxy use hoga.');
+  setAddStatus(proxyId === 'none' ? 'No proxy set — this account will use your VPS IP.' : proxyId ? 'Proxy assigned. It will apply on the next connect/reconnect.' : 'Proxy cleared — a random enabled proxy will be used.');
   refresh();
+}
+// --- Proxy add from the Accounts page (same /api/proxies backend) ---
+function renderAcctProxies() {
+  const box = document.getElementById('acctProxyList');
+  if (!box) return;
+  const proxies = state.proxies || [];
+  const html = proxies.map((p) => {
+    const place = [p.country, p.city].filter(Boolean).join(' / ');
+    const name = p.label || place || `${p.host}:${p.port}`;
+    const meta = [p.protocol ? (p.protocol || '').toUpperCase() : '', p.sessionType || '', place, p.hasPassword ? 'password saved' : 'no password'].filter(Boolean).join(' · ');
+    return `<div class="list-card"><b>${name}</b><br><small>${p.host}:${p.port}${meta ? ` · ${meta}` : ''}</small><div class="row"><button type="button" onclick="testProxy('${p.id}', this)">Test</button><button type="button" class="danger" onclick="deleteProxy('${p.id}')">Delete</button></div><span class="proxy-test-result" id="proxy-test-${p.id}"></span></div>`;
+  }).join('') || '<p class="muted">No proxies saved yet. Add one above — it comes from a paid proxy provider you bought.</p>';
+  if (html !== box.dataset.html) { box.innerHTML = html; box.dataset.html = html; }
+}
+async function addProxyFromAccountsForm() {
+  const status = document.getElementById('acctProxyStatus');
+  const payload = {
+    host: document.getElementById('acctProxyHost').value.trim(),
+    port: Number(document.getElementById('acctProxyPort').value),
+    username: document.getElementById('acctProxyUser').value.trim(),
+    password: document.getElementById('acctProxyPass').value,
+    protocol: document.getElementById('acctProxyProtocol').value,
+    sessionType: document.getElementById('acctProxySession').value,
+    country: document.getElementById('acctProxyCountry').value.trim(),
+    city: document.getElementById('acctProxyCity').value.trim(),
+    label: document.getElementById('acctProxyLabel').value.trim()
+  };
+  try {
+    await api('/api/proxies', { method: 'POST', body: JSON.stringify(payload) });
+    if (status) status.textContent = 'Proxy saved. Now select it above and tap Assign Proxy to Active Account.';
+    ['acctProxyHost', 'acctProxyPort', 'acctProxyUser', 'acctProxyPass', 'acctProxyCountry', 'acctProxyCity', 'acctProxyLabel'].forEach((id) => { document.getElementById(id).value = ''; });
+    await refresh();
+  } catch (error) {
+    if (status) status.textContent = `Proxy could not be saved: ${error.message}`;
+  }
+}
+// Parse one pasted proxy line. Supported formats:
+// host:port:username:password | username:password@host:port |
+// http(s)://username:password@host:port | host:port
+function parseProxyLine(line) {
+  const raw = String(line || '').trim();
+  if (!raw) return null;
+  let protocol = 'http';
+  let rest = raw;
+  const schemeMatch = rest.match(/^(https?|socks5):\/\/(.+)$/i);
+  if (schemeMatch) { protocol = schemeMatch[1].toLowerCase(); rest = schemeMatch[2]; }
+  if (rest.includes('@')) {
+    const at = rest.lastIndexOf('@');
+    const auth = rest.slice(0, at);
+    const hostPort = rest.slice(at + 1);
+    const colon = auth.indexOf(':');
+    if (colon < 0) throw new Error('username:password@host:port expected');
+    const host = hostPort.split(':')[0].trim();
+    const port = Number(hostPort.split(':')[1]);
+    if (!host || !Number.isInteger(port)) throw new Error('bad host:port');
+    return { host, port, username: auth.slice(0, colon).trim(), password: auth.slice(colon + 1), protocol, sessionType: 'sticky' };
+  }
+  const parts = rest.split(':');
+  if (parts.length < 2) throw new Error('host:port expected');
+  const host = parts[0].trim();
+  const port = Number(parts[1]);
+  if (!host || !Number.isInteger(port)) throw new Error('bad host:port');
+  if (parts.length === 2) return { host, port, username: '', password: '', protocol, sessionType: 'sticky' };
+  if (parts.length >= 4) return { host, port, username: parts[2].trim(), password: parts.slice(3).join(':'), protocol, sessionType: 'sticky' };
+  throw new Error('use host:port:username:password');
+}
+async function addProxiesBulk() {
+  const status = document.getElementById('acctBulkStatus');
+  const lines = document.getElementById('acctProxyBulk').value.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) { if (status) status.textContent = 'Paste at least one proxy line first.'; return; }
+  let added = 0;
+  const failed = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    try {
+      const payload = parseProxyLine(lines[i]);
+      await api('/api/proxies', { method: 'POST', body: JSON.stringify(payload) });
+      added += 1;
+    } catch (error) {
+      failed.push(`Line ${i + 1}: ${error.message}`);
+    }
+  }
+  if (status) status.textContent = `Added ${added} of ${lines.length} proxies.${failed.length ? ` Failed — ${failed.join('; ')}` : ''}`;
+  if (added) { document.getElementById('acctProxyBulk').value = ''; await refresh(); }
+}
+async function testProxy(id, btn) {
+  const out = document.getElementById(`proxy-test-${id}`);
+  if (btn) btn.disabled = true;
+  if (out) out.textContent = 'Testing...';
+  try {
+    const data = await api(`/api/proxies/${id}/test`, { method: 'POST', body: '{}' });
+    if (out) out.textContent = data.ok ? `Works — IP ${data.ip || '?'} (${data.ms} ms)` : `Failed — ${data.error || 'proxy did not respond'}`;
+  } catch (error) {
+    if (out) out.textContent = `Failed — ${error.message}`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function refresh() {
   state = await api('/api/state');
@@ -347,14 +444,66 @@ function renderDashboard() {
     document.getElementById('sidebarUsageBar').style.width = `${pct(sent)}%`;
   }
 }
+function fingerprintLines(p) {
+  const fp = p.currentFingerprint;
+  if (!fp) return [];
+  const parts = String(fp.label || '').split(' · ').filter(Boolean);
+  if (parts.length >= 2) {
+    const line1 = `Fingerprint: ${parts[0]} · ${parts[1]}`;
+    const rest = parts.slice(2);
+    const line2 = rest.length ? rest.map((x) => x.replace(/^(\d+)x(\d+)$/, '$1 × $2')).join(' · ') : '';
+    return line2 ? [line1, line2] : [line1];
+  }
+  const viewport = fp.viewport ? `${fp.viewport.width} × ${fp.viewport.height}` : '';
+  const line1 = `Fingerprint: ${fp.userAgent?.match(/Chrome\/(\d+)/)?.[1] ? `Chrome ${fp.userAgent.match(/Chrome\/(\d+)/)[1]}` : 'Chrome'} · ${fp.platform === 'Win32' ? 'Windows' : fp.platform === 'MacIntel' ? 'Mac' : 'Linux'}`;
+  const line2 = [viewport, fp.timezone].filter(Boolean).join(' · ');
+  return line2 ? [line1, line2] : [line1];
+}
+function accountStatusPill(p) {
+  if (isConnected(p)) return '<span class="acct-pill on"><span class="dot"></span>Connected</span>';
+  if (['starting', 'qr', 'pairing_code', 'authenticated'].includes(p.status)) return '<span class="acct-pill busy"><span class="spinner"></span>Connecting...</span>';
+  return '<span class="acct-pill off"><span class="dot"></span>Not Connected</span>';
+}
 function renderProfiles() {
-  const profilesHtml = state.profiles.map((p) => { const stats = profileStats(p.id); return `<div class="account-row ${isConnected(p) ? '' : 'off'}"><label><input type="radio" name="profile" value="${p.id}" ${p.id === state.activeProfileId ? 'checked' : ''} onchange="setActive('${p.id}')"> <b>${p.name}</b></label> <span class="badge ${isConnected(p) ? 'running' : ''}">${connectionLabel(p)}</span><div>${p.info?.wid || p.phone || 'Number connect nahi'}</div><small>Sent Today: ${stats.today} | Total: ${stats.total}</small>${p.currentProxyLabel ? `<small>Proxy: ${p.currentProxyLabel}</small>` : ''}${p.currentFingerprint?.label ? `<small>Fingerprint: ${p.currentFingerprint.label}</small>` : ''}${p.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${p.qrDataUrl}"></div><p class="qr-status">QR ko WhatsApp ke Linked Devices se scan karo. Agar ye app usi phone par hai, to dusre device se scan karo ya Number Code use karo.</p>` : ''}${p.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : ''}${p.status === 'pairing_code' && !p.pairingCode ? '<p class="qr-status">Number code ban raha hai...</p>' : ''}${p.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : ''}${p.pairingCode ? `<h3>Number code: ${p.pairingCode}</h3><p>SMS OTP nahi aayega. Isi number ke WhatsApp me Linked Devices > Link with phone number me ye code dalo.</p>` : ''}${p.error ? `<div>Error: ${p.error}</div>` : ''}<div class="row"><button type="button" onclick="startProfileById('${p.id}')">QR Connect</button><button type="button" onclick="pairingCodeById('${p.id}')">Number Code bhejo</button><button type="button" class="secondary" onclick="logoutProfileById('${p.id}')">Logout</button><button type="button" class="danger" onclick="removeProfileById('${p.id}')">Remove</button></div></div>`; }).join('') || 'No account yet';
+  const waGlyph = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg>';
+  const sendIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>';
+  const fpIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.41 3.73"/><path d="M12 2a10 10 0 0 0-6.56 17.66"/><path d="M12 6a6 6 0 0 0-3.23 11.1"/><path d="M18.6 9.4A10 10 0 0 1 22 12c0 1.5-.33 2.92-.91 4.2"/><path d="M12 14a2 2 0 0 1 2 2c0 1.5-.1 3-.37 4.4"/></svg>';
+  const monIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+  const qrIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01"/></svg>';
+  const hashIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#4f2ee8" stroke-width="2.4" stroke-linecap="round"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>';
+  const logoutIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>';
+  const trashIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
+  const profilesHtml = state.profiles.map((p) => {
+    const stats = profileStats(p.id);
+    const fpLines = fingerprintLines(p);
+    const meta = [`<span class="acct-meta-row">${sendIcon}<span>Sent Today: <b>${stats.today}</b> &nbsp;|&nbsp; Total: <b>${stats.total}</b></span></span>`];
+    if (fpLines[0]) meta.push(`<span class="acct-meta-row">${fpIcon}<span>${fpLines[0]}</span></span>`);
+    if (fpLines[1]) meta.push(`<span class="acct-meta-row">${monIcon}<span>${fpLines[1]}</span></span>`);
+    if (p.currentProxyLabel) meta.push(`<span class="acct-meta-row"><span class="acct-meta-dot">Proxy:</span><span>${p.currentProxyLabel}</span></span>`);
+    return `<div class="acct-card ${p.id === state.activeProfileId ? 'active' : ''} ${isConnected(p) ? '' : 'off'}" onclick="setActive('${p.id}')">
+      <div class="acct-card-main">
+        <div class="acct-card-info">
+          <span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number not connected'}</small></span>${accountStatusPill(p)}</span>
+          <span class="acct-meta">${meta.join('')}</span>
+        </div>
+        ${p.qrDataUrl ? `<span class="acct-qr"><img alt="WhatsApp QR code" src="${p.qrDataUrl}"></span>` : ''}
+      </div>
+      ${p.pairingCode ? `<div class="acct-pairing"><h3>Number code: ${p.pairingCode}</h3><p>No SMS OTP will arrive. Enter this code in WhatsApp &gt; Linked Devices &gt; Link with phone number.</p></div>` : ''}
+      ${p.error ? `<div class="acct-error">Error: ${p.error}</div>` : ''}
+      <div class="acct-actions-row">
+        <button type="button" class="acct-btn-qr" onclick="event.stopPropagation();startProfileById('${p.id}')">${qrIcon}QR Connect</button>
+        <button type="button" class="acct-btn-code" onclick="event.stopPropagation();pairingCodeById('${p.id}')">${hashIcon}Enter Number Code</button>
+        <button type="button" class="secondary" onclick="event.stopPropagation();logoutProfileById('${p.id}')">${logoutIcon}Logout</button>
+        <button type="button" class="danger" onclick="event.stopPropagation();removeProfileById('${p.id}')">${trashIcon}Remove</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="campaign">No account yet — add a WhatsApp account above.</div>';
   if (profilesHtml !== lastProfilesHtml) {
     document.getElementById('profiles').innerHTML = profilesHtml;
     lastProfilesHtml = profilesHtml;
   }
   const active = state.profiles.find((p) => p.id === state.activeProfileId);
-  const connectHtml = active?.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${active.qrDataUrl}"></div><p class="qr-status">QR ready hai. WhatsApp > Linked Devices se scan karo.</p>` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>WhatsApp Linked Devices me ye code dalo. Ye SMS OTP nahi hai.</p>` : active?.status === 'starting' ? '<p class="qr-status">Connect ho raha hai, kuch second ruko...</p>' : active?.status === 'pairing_code' ? '<p class="qr-status">Number code ban raha hai...</p>' : active?.status === 'authenticated' ? '<p class="qr-status">WhatsApp connected hai, chats load ho rahe hain...</p>' : active?.error ? `<p class="qr-status">QR nahi bana: ${active.error}</p><button type="button" onclick="document.getElementById('startProfile').click()">Dobara QR banao</button>` : '<button type="button" onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
+  const connectHtml = active?.qrDataUrl ? `<div class="qr-wrap"><img class="qr" alt="WhatsApp QR code" src="${active.qrDataUrl}"></div><p class="qr-status">QR is ready. Scan it from WhatsApp &gt; Linked Devices.</p>` : active?.pairingCode ? `<h3>Pairing code: ${active.pairingCode}</h3><p>Enter this code in WhatsApp Linked Devices. This is not an SMS OTP.</p>` : active?.status === 'starting' ? '<p class="qr-status">Connecting, please wait a few seconds...</p>' : active?.status === 'pairing_code' ? '<p class="qr-status">Number code is being generated...</p>' : active?.status === 'authenticated' ? '<p class="qr-status">WhatsApp is connected, loading chats...</p>' : active?.error ? `<p class="qr-status">QR could not be created: ${active.error}</p><button type="button" onclick="document.getElementById('startProfile').click()">Generate QR Again</button>` : '<button type="button" onclick="document.getElementById(\'startProfile\').click()">Generate QR Code</button>';
   if (connectHtml !== lastConnectHtml) {
     document.getElementById('connectBox').innerHTML = connectHtml;
     lastConnectHtml = connectHtml;
@@ -374,7 +523,7 @@ async function startProfileById(id) {
     showPage('accounts');
     await refresh();
   } catch (error) {
-    setAddStatus(`QR start nahi hua: ${error.message}`);
+    setAddStatus(`QR could not start: ${error.message}`);
   }
 }
 async function pairingCodeById(id) {
@@ -383,7 +532,7 @@ async function pairingCodeById(id) {
     const p = state.profiles.find((x) => x.id === id);
     const phone = p?.phone || document.getElementById('profilePhone').value.trim();
     if (!phone) {
-      setAddStatus('Number Code ke liye pehle phone number likho.');
+      setAddStatus('Enter the phone number first to get a Number Code.');
       focusAddAccountForm();
       return;
     }
@@ -391,7 +540,7 @@ async function pairingCodeById(id) {
     showPage('accounts');
     await refresh();
   } catch (error) {
-    setAddStatus(`Number Code nahi bana: ${error.message}`);
+    setAddStatus(`Number Code could not be created: ${error.message}`);
   }
 }
 async function logoutProfileById(id) { await api(`/api/profiles/${id}/logout`, { method: 'POST', body: '{}' }); refresh(); }
@@ -409,7 +558,31 @@ async function deleteTemplate(id) { await fetch(`/api/templates/${id}`, { method
 async function toggleAutoReply(id) { await api(`/api/auto-replies/${id}/toggle`, { method: 'POST', body: '{}' }); refresh(); }
 async function deleteAutoReply(id) { await fetch(`/api/auto-replies/${id}`, { method: 'DELETE' }); refresh(); }
 
-document.querySelectorAll('[data-nav]').forEach((btn) => btn.onclick = () => { showPage(btn.dataset.nav); if (btn.dataset.panel) showPanel(btn.dataset.panel); });
+function currentNavPage() {
+  const page = document.querySelector('.page.active')?.id?.replace('page-', '') || 'dashboard';
+  return page === 'create' ? 'campaigns' : page;
+}
+function isNavActive(btn) {
+  if (btn.dataset.nav !== currentNavPage()) return false;
+  if (btn.closest('.bottom-nav')) return true;
+  if (btn.dataset.panel) return drawerPanel === btn.dataset.panel;
+  if (btn.dataset.nav === 'settings') return !drawerPanel;
+  return true;
+}
+function handleNavClick(btn) {
+  if (isNavActive(btn)) {
+    if (btn.dataset.nav === 'dashboard') {
+      closeDrawer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    showPage('dashboard');
+    return;
+  }
+  showPage(btn.dataset.nav);
+  if (btn.dataset.panel) showPanel(btn.dataset.panel);
+}
+document.querySelectorAll('[data-nav]').forEach((btn) => btn.onclick = () => handleNavClick(btn));
 document.getElementById('menuBtn').onclick = openDrawer;
 document.getElementById('drawerClose').onclick = closeDrawer;
 document.getElementById('drawerOverlay').onclick = closeDrawer;
@@ -492,7 +665,7 @@ document.getElementById('startProfile').onclick = async () => {
     await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' });
     await refresh();
   } catch (error) {
-    setAddStatus(`QR start nahi hua: ${error.message}`);
+    setAddStatus(`QR could not start: ${error.message}`);
   }
 };
 document.getElementById('pairingCode').onclick = async () => {
@@ -502,14 +675,14 @@ document.getElementById('pairingCode').onclick = async () => {
     const active = state.profiles.find((p) => p.id === id);
     const phone = document.getElementById('profilePhone').value.trim() || active?.phone;
     if (!phone) {
-      setAddStatus('Number Code ke liye pehle phone number likho.');
+      setAddStatus('Enter the phone number first to get a Number Code.');
       focusAddAccountForm();
       return;
     }
     await api(`/api/profiles/${id}/pairing-code`, { method: 'POST', body: JSON.stringify({ phone }) });
     await refresh();
   } catch (error) {
-    setAddStatus(`Number Code nahi bana: ${error.message}`);
+    setAddStatus(`Number Code could not be created: ${error.message}`);
   }
 };
 on('settingsAddAccount', 'click', focusAddAccountForm);
@@ -594,7 +767,7 @@ document.getElementById('senderSaveTemplate').onclick = async () => { await api(
 document.getElementById('templateSearch').oninput = renderLists;
 document.getElementById('autoBotToggle').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ autoReplyEnabled: state.settings?.autoReplyEnabled === false }) }); refresh(); };
 document.getElementById('autoWelcomeBtn').onclick = async () => { await api('/api/auto-replies', { method: 'POST', body: JSON.stringify({ keyword: 'hi', reply: 'Welcome! Kaise madad kar sakte hain?' }) }); refresh(); };
-document.querySelectorAll('[data-panel]').forEach((btn) => btn.onclick = () => showPanel(btn.dataset.panel));
+document.querySelectorAll('[data-panel]').forEach((btn) => btn.onclick = () => { if (btn.dataset.nav) handleNavClick(btn); else showPanel(btn.dataset.panel); });
 
 document.getElementById('saveTemplateBtn').onclick = async () => { await api('/api/templates', { method: 'POST', body: JSON.stringify({ name: document.getElementById('templateName').value || 'Template', message: document.getElementById('message').value }) }); refresh(); };
 document.getElementById('saveSettingsBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ speed: settingSpeed.value, retry: settingRetry.value, after: settingAfter.value, order: settingOrder.value }) }); refresh(); };
@@ -603,7 +776,16 @@ document.getElementById('saveAutoReplyBtn').onclick = async () => { await api('/
 document.getElementById('saveWebhookBtn').onclick = async () => { await api('/api/settings', { method: 'POST', body: JSON.stringify({ webhookUrl: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = 'Webhook save ho gaya'; refresh(); };
 document.getElementById('testWebhookBtn').onclick = async () => { const data = await api('/api/webhook/test', { method: 'POST', body: JSON.stringify({ url: webhookUrl.value }) }); document.getElementById('webhookResult').textContent = JSON.stringify(data, null, 2); };
 document.getElementById('addProxyBtn').onclick = () => addProxyFromForm().catch(() => {});
-document.getElementById('assignProxyBtn').onclick = () => assignProxyToActive().catch((e) => setAddStatus(`Proxy assign nahi hua: ${e.message}`));
+document.getElementById('acctAddProxyToggle').onclick = () => {
+  const form = document.getElementById('acctProxyForm');
+  const open = form.hidden;
+  form.hidden = !open;
+  document.getElementById('acctAddProxyToggle').textContent = open ? '− Hide Proxy Form' : '+ Add Proxy';
+  if (open) document.getElementById('acctProxyHost').focus();
+};
+document.getElementById('acctSaveProxy').onclick = () => addProxyFromAccountsForm().catch(() => {});
+document.getElementById('acctBulkAddProxy').onclick = () => addProxiesBulk().catch(() => {});
+document.getElementById('assignProxyBtn').onclick = () => assignProxyToActive().catch((e) => setAddStatus(`Proxy could not be assigned: ${e.message}`));
 document.getElementById('clearLogsBtn').onclick = async () => { await api('/api/data/clear-logs', { method: 'POST', body: '{}' }); refresh(); };
 document.getElementById('inspectGroupLink').onclick = async () => { const data = await api('/api/group-link/inspect', { method: 'POST', body: JSON.stringify({ profileId: activeId(), link: document.getElementById('groupLink').value }) }); document.getElementById('groupLinkResult').textContent = JSON.stringify(data, null, 2); if (data.id) document.getElementById('addGroupId').value = data.id; };
 document.getElementById('previewSeries').onclick = async () => { const data = await api('/api/contact-series/preview', { method: 'POST', body: JSON.stringify({ from: document.getElementById('seriesFrom').value, to: document.getElementById('seriesTo').value, limit: 20 }) }); document.getElementById('seriesPreview').textContent = `Total ${data.total} numbers. Pehle: ${(data.numbers || []).join(', ')}${data.truncated ? ' ...' : ''}`; };

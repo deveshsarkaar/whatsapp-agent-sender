@@ -260,13 +260,14 @@ class WhatsAppManager {
   }
 
   // Assign a proxy to a profile (proxyId null = clear, then a random
-  // enabled proxy is used on the next start). Takes effect on the next
-  // start/reconnect — a running client is not restarted here.
+  // enabled proxy is used on the next start; proxyId 'none' = explicit
+  // no proxy, use the VPS IP). Takes effect on the next start/reconnect
+  // — a running client is not restarted here.
   setProfileProxy(id, proxyId) {
     const data = this.profiles();
     const profile = data.profiles.find((p) => p.id === id);
     if (!profile) throw new Error('Profile not found');
-    if (proxyId) {
+    if (proxyId && proxyId !== 'none') {
       const proxy = this.getProxies().find((p) => p.id === proxyId);
       if (!proxy) throw new Error('Proxy not found');
     }
@@ -285,6 +286,10 @@ class WhatsAppManager {
     const profile = this.profiles().profiles.find((p) => p.id === id);
     const current = this.getProfileState(id);
     if (options.rotateProxy && current.currentProxyId) {
+      // A sticky proxy stays put on reconnect: the profile keeps the
+      // same IP. Only rotating (or old, session-less) proxies rotate.
+      const currentProxy = proxies.find((p) => p.id === current.currentProxyId);
+      if (currentProxy?.sessionType === 'sticky') return currentProxy;
       const next = rotateProxy(proxies, current.currentProxyId, options.randomFn);
       if (next) return next;
       return proxies.find((p) => p.id === current.currentProxyId) || null;

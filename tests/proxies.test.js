@@ -50,6 +50,55 @@ test('pickProxy: assigned enabled proxy wins, disabled assigned falls back to ra
   assert.equal(pickProxy([proxyOff], null, () => 0), null);
 });
 
+test('validateProxyInput stores protocol and session type, defaults http/sticky', () => {
+  const def = validateProxyInput({ host: 'h.example', port: 8080 });
+  assert.equal(def.protocol, 'http');
+  assert.equal(def.sessionType, 'sticky');
+  const socks = validateProxyInput({ host: 'h.example', port: 1080, protocol: 'SOCKS5', sessionType: 'rotating' });
+  assert.equal(socks.protocol, 'socks5');
+  assert.equal(socks.sessionType, 'rotating');
+  assert.equal(validateProxyInput({ host: 'h.example', port: 8080, protocol: 'https' }).protocol, 'https');
+  assert.throws(() => validateProxyInput({ host: 'h.example', port: 8080, protocol: 'ftp' }), /protocol/i);
+  assert.equal(validateProxyInput({ host: 'h.example', port: 8080, sessionType: 'bogus' }).sessionType, 'sticky');
+});
+
+test('pickProxy: explicit none never falls back to a random proxy', () => {
+  assert.equal(pickProxy([proxyA, proxyB], 'none', () => 0), null);
+  assert.equal(pickProxy([proxyA, proxyB], null, () => 0).id, 'proxy-a');
+});
+
+test('buildProxyClientOptions uses the proxy protocol scheme', () => {
+  const socks = buildProxyClientOptions({ ...proxyA, protocol: 'socks5' }, () => 0);
+  assert.ok(socks.args.includes('--proxy-server=socks5://a.resi.example:10001'));
+  const https = buildProxyClientOptions({ ...proxyA, protocol: 'https' }, () => 0);
+  assert.ok(https.args.includes('--proxy-server=https://a.resi.example:10001'));
+  const legacy = buildProxyClientOptions({ ...proxyA, protocol: undefined }, () => 0);
+  assert.ok(legacy.args.includes('--proxy-server=http://a.resi.example:10001'));
+});
+
+test('manager: setProfileProxy accepts none; sticky proxy does not rotate on reconnect', () => {
+  const manager = new WhatsAppManager();
+  const profilesData = { activeProfileId: 'p1', profiles: [{ id: 'p1', name: 'Main', phone: '+911234567890', proxyId: null }] };
+  manager.profiles = () => profilesData;
+  manager.saveProfiles = () => {};
+  const stickyA = { ...proxyA, sessionType: 'sticky' };
+  const rotatingB = { ...proxyB, sessionType: 'rotating' };
+  manager.getProxies = () => [stickyA, rotatingB, proxyOff];
+
+  assert.equal(manager.setProfileProxy('p1', 'none').proxyId, 'none');
+  assert.equal(manager.resolveProxy('p1'), null); // explicit no proxy: VPS IP
+  assert.equal(manager.setProfileProxy('p1', null).proxyId, null);
+
+  // Sticky assigned proxy stays on reconnect.
+  manager.setProfileProxy('p1', 'proxy-a');
+  manager.state.set('p1', { ...manager.getProfileState('p1'), currentProxyId: 'proxy-a' });
+  assert.equal(manager.resolveProxy('p1', { rotateProxy: true, randomFn: () => 0 }).id, 'proxy-a');
+  // Rotating assigned proxy rotates away.
+  manager.setProfileProxy('p1', 'proxy-b');
+  manager.state.set('p1', { ...manager.getProfileState('p1'), currentProxyId: 'proxy-b' });
+  assert.equal(manager.resolveProxy('p1', { rotateProxy: true, randomFn: () => 0 }).id, 'proxy-a');
+});
+
 test('rotateProxy picks a different enabled proxy, null when there is no other', () => {
   assert.equal(rotateProxy([proxyA, proxyB], 'proxy-a', () => 0).id, 'proxy-b');
   assert.equal(rotateProxy([proxyA, proxyB], 'proxy-b', () => 0.99).id, 'proxy-a');
