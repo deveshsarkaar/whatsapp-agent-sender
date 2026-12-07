@@ -16,6 +16,29 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 const manager = new WhatsAppManager();
 const timers = new Map();
 const addTimers = new Map();
+// Live bulk-send runs, for the Live Delay Timer: each running send
+// registers here with its progress and next-message countdown, so the
+// user can watch the timer and change the delay mid-run. Finished runs
+// are kept briefly (latest 5) for the dashboard to show the last result.
+const liveRuns = new Map();
+
+function publicRun(run) {
+  const nextInSec = run.status === 'running' && run.nextAt
+    ? Math.max(0, Math.ceil((run.nextAt - Date.now()) / 1000))
+    : null;
+  return {
+    id: run.id, kind: run.kind, profileId: run.profileId, status: run.status,
+    sent: run.sent, total: run.total, nextInSec, nextKind: run.nextKind,
+    minDelaySec: run.minDelaySec, maxDelaySec: run.maxDelaySec,
+    startedAt: run.startedAt, finishedAt: run.finishedAt
+  };
+}
+
+function pruneLiveRuns() {
+  const done = [...liveRuns.values()].filter((r) => r.status !== 'running')
+    .sort((a, b) => new Date(b.finishedAt || 0) - new Date(a.finishedAt || 0));
+  for (const run of done.slice(5)) liveRuns.delete(run.id);
+}
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public'), {
@@ -71,7 +94,39 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], dryRun
     ? variants
     : (Number(variantCount) > 0 ? generateVariants(message, variantCount).variants : null);
   const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
-  return sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId), variants: variantList });
+  // Live Delay Timer: register this run so the dashboard can show the
+  // countdown and the user can change the delay while it is running.
+  // The delay is re-read before every message (see src/sender.js), so a
+  // mid-run change applies to the messages not sent yet.
+  const run = {
+    id: `run-${Date.now()}-${Math.floor(Math.random() * 10000)}`, kind: 'send', profileId,
+    status: 'running', sent: 0, total: recipients.length, nextAt: null, nextKind: null,
+    minDelaySec: antiBan.minDelaySec, maxDelaySec: antiBan.maxDelaySec,
+    delayOverride: null, startedAt: new Date().toISOString(), finishedAt: null
+  };
+  liveRuns.set(run.id, run);
+  pruneLiveRuns();
+  const readAntiBan = () => run.delayOverride || getAntiBan(readJson('settings.json', {}));
+  const onTick = (tick) => {
+    run.sent = tick.sentCount;
+    run.nextAt = tick.nextAt;
+    run.nextKind = tick.kind;
+    const current = readAntiBan();
+    run.minDelaySec = current.minDelaySec;
+    run.maxDelaySec = current.maxDelaySec;
+  };
+  try {
+    const results = await sendToRecipients({ client, profileId, recipients, message, dryRun, delayMs, randomDelayMs, maxRecipients, antiBan, sentToday: sentTodayCount(profileId), variants: variantList, readAntiBan, onTick });
+    run.status = 'done';
+    run.finishedAt = new Date().toISOString();
+    run.nextAt = null;
+    return { results, runId: run.id };
+  } catch (error) {
+    run.status = 'failed';
+    run.finishedAt = new Date().toISOString();
+    run.nextAt = null;
+    throw error;
+  }
 }
 
 function startSchedule(schedule) {
@@ -83,7 +138,7 @@ function startSchedule(schedule) {
   const begin = () => {
   const timer = setInterval(async () => {
     try {
-      const results = await runSend(schedule.payload);
+      const { results } = await runSend(schedule.payload);
       appendLog({ type: 'schedule_run', scheduleId: schedule.id, results });
     } catch (error) {
       appendLog({ type: 'schedule_error', scheduleId: schedule.id, reason: error.message });
@@ -371,7 +426,7 @@ app.post('/api/variants', (req, res) => {
 app.post('/api/send', async (req, res) => {
   try {
     const numbers = [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])];
-    const results = await runSend({
+    const { results, runId } = await runSend({
       profileId: activeProfileId(req),
       message: req.body.message,
       groupIds: req.body.groupIds || [],
@@ -384,8 +439,36 @@ app.post('/api/send', async (req, res) => {
       variants: req.body.variants,
       variantCount: req.body.variantCount
     });
-    res.json({ results });
+    res.json({ results, runId });
   } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+// --- Live Delay Timer ---
+// Watch a running bulk send (countdown to the next message) and change
+// its delay while it runs. The change applies to the messages not sent
+// yet — never to a message already sending — and it is also saved to
+// Settings, so the next send keeps the new delay.
+app.get('/api/runs', (req, res) => {
+  res.json({ runs: [...liveRuns.values()].map(publicRun) });
+});
+
+app.post('/api/runs/:id/delay', (req, res) => {
+  const run = liveRuns.get(req.params.id);
+  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (run.status !== 'running') return res.status(400).json({ error: 'This send has already finished — change the delay in Settings for the next send' });
+  const base = run.delayOverride || getAntiBan(readJson('settings.json', {}));
+  const merged = normalizeAntiBan({
+    ...base,
+    minDelaySec: req.body.minDelaySec !== undefined ? req.body.minDelaySec : base.minDelaySec,
+    maxDelaySec: req.body.maxDelaySec !== undefined ? req.body.maxDelaySec : base.maxDelaySec
+  });
+  run.delayOverride = merged;
+  run.minDelaySec = merged.minDelaySec;
+  run.maxDelaySec = merged.maxDelaySec;
+  const settings = readJson('settings.json', {});
+  settings.antiBan = merged;
+  writeJson('settings.json', settings);
+  res.json(publicRun(run));
 });
 
 app.post('/api/command', (req, res) => {

@@ -92,6 +92,21 @@
           </div>
         </section>
 
+        <section class="card live-timer-card" id="liveTimerCard" hidden>
+          <div class="row-between section-head">
+            <h3 class="section-title">Live Send Timer</h3>
+            <span class="badge running" id="liveTimerStatus">Running</span>
+          </div>
+          <p class="muted" id="liveTimerProgress">Sent 0 of 0</p>
+          <div class="live-countdown"><b id="liveTimerCount">—</b><span id="liveTimerKind">Next message in</span></div>
+          <div class="grid2">
+            <label>Delay between messages — min (seconds)<input id="liveMinDelay" type="number" min="0" max="3600"></label>
+            <label>Delay between messages — max (seconds)<input id="liveMaxDelay" type="number" min="0" max="3600"></label>
+          </div>
+          <button id="liveApplyDelay" class="btn-purple">Apply Delay</button>
+          <p class="muted">Changing the delay affects only the messages not sent yet. It does not speed up a message already sending, and it does not change the proxy or IP.</p>
+        </section>
+
         <section class="accounts-section">
           <div class="row-between section-head">
             <h3 class="section-title"><span class="section-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg></span>WhatsApp Accounts (<span id="accountCount">0</span>)</h3>

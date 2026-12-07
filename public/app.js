@@ -9,6 +9,9 @@ let lastProxiesHtml = '';
 let lastConnectHtml = '';
 let refreshTimer = null;
 let lastConnectedProfileId = null;
+let liveRunId = null;
+let liveNextAt = 0;
+let liveNextKind = 'delay';
 function isConnected(profile) {
   return Boolean(profile?.connected || profile?.status === 'ready' || profile?.status === 'authenticated' || profile?.socketState === 'CONNECTED');
 }
@@ -414,7 +417,61 @@ async function refresh() {
     settingsLoaded = true;
   }
   renderCampaigns(); renderLogs(); renderLists(); renderDashboard();
+  refreshLiveTimer().catch(() => {});
 }
+
+// --- Live Send Timer (Dashboard) ---
+// Shows the running bulk send's countdown to the next message and lets
+// the user change the delay while it runs. The countdown ticks every
+// second on the client from the server's next-message time; the server
+// is re-polled on each refresh.
+function liveCountdownText() {
+  if (!liveNextAt) return '—';
+  const left = Math.max(0, Math.ceil((liveNextAt - Date.now()) / 1000));
+  return `${left}s`;
+}
+async function refreshLiveTimer() {
+  const card = document.getElementById('liveTimerCard');
+  if (!card) return;
+  let runs = [];
+  try { runs = (await api('/api/runs')).runs || []; } catch { return; }
+  const running = runs.find((r) => r.status === 'running') || null;
+  const last = running || runs[0] || null;
+  if (!last) { card.hidden = true; liveRunId = null; liveNextAt = 0; return; }
+  card.hidden = false;
+  liveRunId = last.id;
+  document.getElementById('liveTimerStatus').textContent = last.status === 'running' ? 'Running' : last.status === 'done' ? 'Finished' : 'Failed';
+  document.getElementById('liveTimerProgress').textContent = `Sent ${last.sent} of ${last.total}`;
+  if (last.status === 'running' && last.nextInSec !== null && last.nextInSec !== undefined) {
+    liveNextAt = Date.now() + last.nextInSec * 1000;
+    liveNextKind = last.nextKind || 'delay';
+    document.getElementById('liveTimerKind').textContent = liveNextKind === 'break' ? 'Next message in (after batch break)' : 'Next message in';
+  } else {
+    liveNextAt = 0;
+    document.getElementById('liveTimerKind').textContent = last.status === 'done' ? 'Send finished' : 'Send failed';
+  }
+  document.getElementById('liveTimerCount').textContent = liveCountdownText();
+  const minEl = document.getElementById('liveMinDelay');
+  const maxEl = document.getElementById('liveMaxDelay');
+  if (minEl && document.activeElement !== minEl) minEl.value = last.minDelaySec;
+  if (maxEl && document.activeElement !== maxEl) maxEl.value = last.maxDelaySec;
+  document.getElementById('liveApplyDelay').disabled = last.status !== 'running';
+}
+setInterval(() => {
+  if (!liveNextAt) return;
+  const el = document.getElementById('liveTimerCount');
+  if (el) el.textContent = liveCountdownText();
+}, 1000);
+document.getElementById('liveApplyDelay').onclick = async () => {
+  if (!liveRunId) return;
+  const minDelaySec = Number(document.getElementById('liveMinDelay').value);
+  const maxDelaySec = Number(document.getElementById('liveMaxDelay').value);
+  try {
+    await api(`/api/runs/${liveRunId}/delay`, { method: 'POST', body: JSON.stringify({ minDelaySec, maxDelaySec }) });
+    showToast('Delay updated — it applies to the messages not sent yet.');
+    await refreshLiveTimer();
+  } catch (error) { showToast(`Delay could not be updated: ${error.message}`); }
+};
 function profileStats(profileId) {
   const logs = flatLogs().filter((l) => l.profileId === profileId && (l.status === 'sent' || l.status === 'added_or_requested'));
   const today = new Date().toISOString().slice(0, 10);

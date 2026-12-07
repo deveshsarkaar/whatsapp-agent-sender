@@ -523,3 +523,9 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
 .acct-qr{flex-basis:96px}
 .acct-qr img{width:96px;height:96px}
 .acct-card .acct-name{min-width:120px}
+
+/* Live Send Timer (Dashboard): big countdown + adjustable delay. */
+.live-timer-card .live-countdown{display:flex;align-items:baseline;gap:10px;margin:6px 0 14px}
+.live-timer-card .live-countdown b{font-size:44px;line-height:1;color:#4f2ee8}
+.live-timer-card .live-countdown span{color:#6b7280;font-size:14px}
+.live-timer-card .btn-purple{margin-top:12px}
