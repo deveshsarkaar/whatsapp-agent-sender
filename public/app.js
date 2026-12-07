@@ -601,13 +601,19 @@ function fingerprintLines(p) {
   if (parts.length >= 2) {
     const line1 = `Fingerprint: ${parts[0]} · ${parts[1]}`;
     const rest = parts.slice(2);
-    const line2 = rest.length ? rest.map((x) => x.replace(/^(\d+)x(\d+)$/, '$1 × $2')).join(' · ') : '';
-    return line2 ? [line1, line2] : [line1];
+    const screen = rest.find((x) => /^\d+x\d+$/.test(x));
+    const location = rest.find((x) => x.includes('/'));
+    const lines = [line1];
+    if (screen) lines.push(`Screen: ${screen.replace(/^(\d+)x(\d+)$/, '$1 × $2')}`);
+    if (location) lines.push(`Location: ${location}`);
+    return lines;
   }
   const viewport = fp.viewport ? `${fp.viewport.width} × ${fp.viewport.height}` : '';
   const line1 = `Fingerprint: ${fp.userAgent?.match(/Chrome\/(\d+)/)?.[1] ? `Chrome ${fp.userAgent.match(/Chrome\/(\d+)/)[1]}` : 'Chrome'} · ${fp.platform === 'Win32' ? 'Windows' : fp.platform === 'MacIntel' ? 'Mac' : 'Linux'}`;
-  const line2 = [viewport, fp.timezone].filter(Boolean).join(' · ');
-  return line2 ? [line1, line2] : [line1];
+  const lines = [line1];
+  if (viewport) lines.push(`Screen: ${viewport}`);
+  if (fp.timezone) lines.push(`Location: ${fp.timezone}`);
+  return lines;
 }
 function accountStatusPill(p) {
   if (isConnected(p)) return '<span class="acct-pill on"><span class="dot"></span>Connected</span>';
@@ -619,21 +625,28 @@ function renderProfiles() {
   const sendIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>';
   const fpIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.41 3.73"/><path d="M12 2a10 10 0 0 0-6.56 17.66"/><path d="M12 6a6 6 0 0 0-3.23 11.1"/><path d="M18.6 9.4A10 10 0 0 1 22 12c0 1.5-.33 2.92-.91 4.2"/><path d="M12 14a2 2 0 0 1 2 2c0 1.5-.1 3-.37 4.4"/></svg>';
   const monIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+  const pinIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const eyeIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4f2ee8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   const qrIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01"/></svg>';
   const hashIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#4f2ee8" stroke-width="2.4" stroke-linecap="round"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>';
   const logoutIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>';
-  const trashIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
+  const trashIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>';
   const profilesHtml = state.profiles.map((p) => {
     const stats = profileStats(p.id);
     const fpLines = fingerprintLines(p);
-    const meta = [`<span class="acct-meta-row">${sendIcon}<span>Sent Today: <b>${stats.today}</b> &nbsp;|&nbsp; Total: <b>${stats.total}</b></span></span>`];
-    if (fpLines[0]) meta.push(`<span class="acct-meta-row">${fpIcon}<span>${fpLines[0]}</span></span>`);
-    if (fpLines[1]) meta.push(`<span class="acct-meta-row">${monIcon}<span>${fpLines[1]}</span></span>`);
+    const meta = [`<span class="acct-meta-row">${sendIcon}<span>Messages : <b>${stats.today}</b> Sent Today &nbsp;|&nbsp; <b>${stats.total}</b> Total</span></span>`];
+    fpLines.forEach((line) => {
+      const icon = line.startsWith('Screen:') ? monIcon : line.startsWith('Location:') ? pinIcon : fpIcon;
+      meta.push(`<span class="acct-meta-row">${icon}<span>${line}</span></span>`);
+    });
     if (p.currentProxyLabel) meta.push(`<span class="acct-meta-row"><span class="acct-meta-dot">Proxy:</span><span>${p.currentProxyLabel}</span></span>`);
     return `<div class="acct-card ${p.id === state.activeProfileId ? 'active' : ''} ${isConnected(p) ? '' : 'off'}" onclick="setActive('${p.id}')">
+      <div class="acct-card-head">
+        <span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number not connected'}</small></span>${accountStatusPill(p)}</span>
+      </div>
+      <div class="acct-card-body">
       <div class="acct-card-main">
         <div class="acct-card-info">
-          <span class="acct-top"><span class="acct-avatar">${waGlyph}</span><span class="acct-name"><b>${p.name}</b><small>${p.info?.wid || p.phone || 'Number not connected'}</small></span>${accountStatusPill(p)}</span>
           <span class="acct-meta">${meta.join('')}</span>
         </div>
         ${p.qrDataUrl ? `<span class="acct-qr"><img alt="WhatsApp QR code" src="${p.qrDataUrl}"></span>` : ''}
@@ -641,11 +654,12 @@ function renderProfiles() {
       ${p.pairingCode ? `<div class="acct-pairing"><h3>Number code: ${p.pairingCode}</h3><p>No SMS OTP will arrive. Enter this code in WhatsApp &gt; Linked Devices &gt; Link with phone number.</p></div>` : ''}
       ${p.error ? `<div class="acct-error">Error: ${p.error}</div>` : ''}
       <div class="acct-actions-row">
-        <button type="button" class="light-btn" onclick="event.stopPropagation();viewProfileById('${p.id}')">View</button>
+        <button type="button" class="light-btn" onclick="event.stopPropagation();viewProfileById('${p.id}')">${eyeIcon}View</button>
         <button type="button" class="acct-btn-qr" onclick="event.stopPropagation();startProfileById('${p.id}')">${qrIcon}QR Connect</button>
         <button type="button" class="acct-btn-code" onclick="event.stopPropagation();pairingCodeById('${p.id}')">${hashIcon}Enter Number Code</button>
-        <button type="button" class="secondary" onclick="event.stopPropagation();logoutProfileById('${p.id}')">${logoutIcon}Logout</button>
-        <button type="button" class="danger" onclick="event.stopPropagation();removeProfileById('${p.id}')">${trashIcon}Remove</button>
+        <button type="button" class="acct-btn-logout" onclick="event.stopPropagation();logoutProfileById('${p.id}')">${logoutIcon}Logout</button>
+        <button type="button" class="acct-btn-remove" onclick="event.stopPropagation();removeProfileById('${p.id}')">${trashIcon}Remove</button>
+      </div>
       </div>
     </div>`;
   }).join('') || '<div class="campaign">No account yet — add a WhatsApp account above.</div>';
