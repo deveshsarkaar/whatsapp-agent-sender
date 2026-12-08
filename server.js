@@ -100,14 +100,19 @@ function clearAuthCookie(req, res, name, shareSubdomains = false) {
   res.append('Set-Cookie', parts.join('; '));
 }
 
+function adminAuthRecord() {
+  return readJson('admin-auth.json', {});
+}
 function adminPasswordFingerprint() {
+  const record = adminAuthRecord();
+  if (record.passwordHash) return record.passwordHash;
   return process.env.ADMIN_PASSWORD ? sha256(process.env.ADMIN_PASSWORD) : null;
 }
 
 function authRequired() {
   if (process.env.LICENSE_AUTH_REQUIRED === 'false') return false;
   if (process.env.LICENSE_AUTH_REQUIRED === 'true') return true;
-  return Boolean(process.env.ADMIN_PASSWORD || licenseStore.listLicenses().length);
+  return Boolean(adminPasswordFingerprint() || licenseStore.listLicenses().length);
 }
 
 function rateLimitLogin(req, res, scope) {
@@ -490,8 +495,20 @@ function requireAdminHost(req, res, next) {
   return next();
 }
 
+app.post('/api/admin/reset-password', requireAdminHost, (req, res) => {
+  const record = adminAuthRecord();
+  const token = String(req.body?.token || '');
+  const password = String(req.body?.password || '');
+  if (!record.resetTokenHash || !record.resetExpiresAt || Date.now() > Date.parse(record.resetExpiresAt) || sha256(token) !== record.resetTokenHash) {
+    return res.status(401).json({ error: 'Reset link is invalid or expired' });
+  }
+  if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  writeJson('admin-auth.json', { passwordHash: sha256(password), updatedAt: new Date().toISOString() });
+  return res.json({ ok: true });
+});
+
 app.post('/api/admin/login', requireAdminHost, (req, res) => {
-  if (!process.env.ADMIN_PASSWORD) {
+  if (!adminPasswordFingerprint()) {
     return res.status(503).json({ error: 'Admin password is not set on the server. Set ADMIN_PASSWORD and restart the app.' });
   }
   if (!rateLimitLogin(req, res, 'admin')) return;
@@ -514,7 +531,7 @@ app.post('/api/admin/logout', requireAdminHost, (req, res) => {
 app.get('/api/admin/me', requireAdminHost, (req, res) => {
   req.auth = getAuth(req);
   if (!req.auth?.isAdmin || req.auth.type !== 'admin') {
-    return res.status(401).json({ error: 'Admin login required', adminConfigured: Boolean(process.env.ADMIN_PASSWORD) });
+    return res.status(401).json({ error: 'Admin login required', adminConfigured: Boolean(adminPasswordFingerprint()) });
   }
   return res.json({ ok: true, adminConfigured: true });
 });

@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set Admin Password — WhatsApp Sender</title>
+<style>body{font-family:Arial,sans-serif;background:#f5f3ff;display:grid;place-items:center;min-height:100vh;margin:0}.card{background:#fff;padding:32px;border-radius:24px;box-shadow:0 20px 50px rgba(76,29,149,.18);width:min(430px,92vw)}h1{color:#11143d}label{font-weight:700;display:block;margin:18px 0 8px}input{width:100%;padding:15px;border:1px solid #c4b5fd;border-radius:12px;box-sizing:border-box}button{width:100%;padding:16px;border:0;border-radius:14px;background:#6d28e8;color:#fff;font-weight:900;margin-top:22px}#msg{font-weight:700}</style></head>
+<body><main class="card"><h1>Set Admin Password</h1><p>Use the password saved in Secure Vault for this admin panel.</p>
+<form id="resetForm"><label for="username">Username</label><input id="username" name="username" autocomplete="username" value="admin">
+<label for="password">Admin Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button type="submit">Set Admin Password</button></form><p id="msg"></p></main>
+<script>
+document.getElementById('resetForm').addEventListener('submit',async(e)=>{e.preventDefault();const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
+const r=await fetch('/api/admin/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,password:document.getElementById('password').value})});
+const d=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?'Admin password updated successfully.':(d.error||'Password update failed.');});
+</script></body></html>
