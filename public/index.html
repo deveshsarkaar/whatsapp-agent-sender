@@ -6,17 +6,27 @@
   <title>WhatsApp Agent Sender</title>
   <link rel="manifest" href="/manifest.webmanifest?v=20261206-mobilefix">
   <meta name="theme-color" content="#ffffff">
-  <link rel="stylesheet" href="/style.css?v=20261208-license">
+  <link rel="stylesheet" href="/style.css?v=20261208-license2">
 </head>
 <body>
   <div id="licenseOverlay" class="license-overlay" hidden>
     <section class="license-card">
-      <h2>Enter License Key</h2>
-      <p>Admin ne jo key di hai wo yahan daalo. Login kitne bhi device/browser se ho sakta hai; WhatsApp account limit key ke hisaab se lagegi.</p>
-      <label for="licenseKeyInput">License Key</label>
-      <input id="licenseKeyInput" type="text" autocomplete="off" placeholder="SHWA-XXXXXX-XXXXXX-XXXXXX-XXXXXX">
-      <button type="button" id="licenseLoginBtn" class="btn-purple">Login</button>
-      <p id="licenseLoginMsg" role="status" aria-live="polite"></p>
+      <div class="license-hero">
+        <div class="license-hero-text">
+          <div class="license-wa-icon">☎</div>
+          <h2>Enter License Key</h2>
+          <p>Access your WhatsApp Agent account using your license key</p>
+        </div>
+        <div class="license-art" aria-hidden="true"><div class="license-laptop">☎</div><div class="license-key-float">🔑</div></div>
+      </div>
+      <div class="license-body">
+        <div class="license-info">ⓘ <span>Use the license key provided by your admin. You can login from any device/browser. Your WhatsApp account limit will be as per your license.</span></div>
+        <label for="licenseKeyInput">License Key</label>
+        <div class="license-input-wrap"><span>🔑</span><input id="licenseKeyInput" type="text" autocomplete="off" placeholder="Enter your license key"></div>
+        <button type="button" id="licenseLoginBtn" class="license-login-btn">➜ Login</button>
+        <p id="licenseLoginMsg" role="status" aria-live="polite"></p>
+        <div class="license-secure"><span></span>🛡️ Secure &amp; Encrypted Access<span></span></div>
+      </div>
     </section>
   </div>
   <div class="phone-shell">
@@ -771,6 +781,6 @@
     </nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261208-license"></script>
+  <script src="/app.js?v=20261208-license2"></script>
 </body>
 </html>

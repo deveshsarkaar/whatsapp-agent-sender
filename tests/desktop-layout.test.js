@@ -15,7 +15,7 @@ function desktopBlock() {
 
 test('desktop layout: media query exists and stylesheet version is bumped', () => {
   desktopBlock();
-  assert.ok(html.includes('style.css?v=20261208-license'), 'stylesheet version not bumped for the desktop CSS');
+  assert.ok(html.includes('style.css?v=20261208-license2'), 'stylesheet version not bumped for the desktop CSS');
 });
 
 test('desktop layout: drawer becomes a permanent left sidebar', () => {

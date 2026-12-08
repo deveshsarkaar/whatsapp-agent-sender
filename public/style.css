@@ -603,13 +603,28 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
 }
 
 
+
 /* License key login + account limit */
-.license-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,27,61,.72);display:grid;place-items:center;padding:18px}
+.license-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,27,61,.58);backdrop-filter:blur(3px);display:grid;place-items:center;padding:18px;overflow:auto}
 .license-overlay[hidden]{display:none}
-.license-card{width:min(440px,100%);background:#fff;border-radius:22px;padding:26px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
-.license-card h2{margin:0 0 10px;color:#191d6b}.license-card p{color:#6b7280;line-height:1.5}
-.license-card label{display:block;font-weight:800;margin:18px 0 7px}
-.license-card input{width:100%;padding:14px;border:1px solid #d1d5db;border-radius:13px;font-size:16px;text-transform:uppercase}
-.license-card button{width:100%;margin-top:14px;padding:14px}
-#licenseLoginMsg{color:#b91c1c;font-weight:700;min-height:22px}
+.license-card{width:min(680px,100%);background:#fff;border-radius:34px;overflow:hidden;box-shadow:0 28px 80px rgba(0,0,0,.38)}
+.license-hero{position:relative;overflow:hidden;background:radial-gradient(circle at 88% 18%,rgba(196,181,253,.8),transparent 30%),linear-gradient(120deg,#191d6b,#6d28e8 68%,#8b5cf6);color:#fff;padding:30px;min-height:230px}
+.license-hero-text{position:relative;z-index:2;max-width:62%}
+.license-wa-icon{width:76px;height:76px;border-radius:20px;background:linear-gradient(145deg,#22c55e,#16a34a);display:grid;place-items:center;font-size:42px;box-shadow:0 14px 30px rgba(0,0,0,.25);margin-bottom:18px}
+.license-hero h2{font-size:36px;margin:0 0 10px}.license-hero p{font-size:18px;line-height:1.45;margin:0;color:#ede9fe}
+.license-art{position:absolute;right:24px;bottom:24px;width:220px;height:150px}
+.license-laptop{position:absolute;right:18px;bottom:28px;width:170px;height:112px;border:7px solid #ddd6fe;border-radius:14px;background:linear-gradient(145deg,#312e81,#7c3aed);display:grid;place-items:center;font-size:54px}
+.license-laptop:after{content:"";position:absolute;left:-24px;right:-24px;bottom:-18px;height:14px;border-radius:0 0 18px 18px;background:#c4b5fd}
+.license-key-float{position:absolute;right:0;bottom:0;width:72px;height:72px;border-radius:20px;background:linear-gradient(145deg,#a78bfa,#7c3aed);display:grid;place-items:center;font-size:36px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.license-body{padding:28px}
+.license-info{display:flex;gap:14px;background:#f1edff;border-radius:20px;padding:20px;color:#312e81;font-size:17px;line-height:1.55;margin-bottom:24px}
+.license-body label{display:block;font-weight:900;font-size:18px;margin-bottom:10px;color:#11143d}
+.license-input-wrap{position:relative}.license-input-wrap span{position:absolute;left:18px;top:16px;font-size:22px}
+.license-input-wrap input{width:100%;padding:18px 18px 18px 56px;border:1.5px solid #a78bfa;border-radius:16px;font-size:17px;text-transform:uppercase}
+.license-input-wrap input:focus{outline:3px solid #ede9fe;border-color:#7c3aed}
+.license-login-btn{width:100%;margin-top:22px;padding:18px;border:0;border-radius:18px;background:linear-gradient(90deg,#6d28e8,#8b5cf6);color:#fff;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 14px 30px rgba(109,40,232,.3)}
+#licenseLoginMsg{color:#b91c1c;font-weight:800;min-height:22px;text-align:center}
+.license-secure{display:flex;align-items:center;gap:14px;justify-content:center;color:#5b21b6;font-weight:800;margin-top:8px}
+.license-secure span{height:1px;background:#ddd6fe;flex:1}
 .license-info-card{margin:12px}.license-info-card h3{margin:0}.license-info-card p{margin:10px 0 0}
+@media(max-width:640px){.license-hero{padding:24px}.license-hero-text{max-width:68%}.license-hero h2{font-size:30px}.license-hero p{font-size:16px}.license-art{right:0;bottom:8px;transform:scale(.72);transform-origin:bottom right}.license-body{padding:22px}}

@@ -1438,7 +1438,7 @@ document.getElementById('licenseLoginBtn')?.addEventListener('click', async () =
     hideLicenseOverlay();
     settingsLoaded = false;
     await refresh();
-    showToast('License login ho gaya.');
+    showToast('License login successful.');
   } catch (error) {
     if (msg) msg.textContent = error.message;
   }
@@ -1448,7 +1448,7 @@ document.getElementById('licenseKeyInput')?.addEventListener('keydown', (event) 
 });
 document.getElementById('licenseLogoutBtn')?.addEventListener('click', async () => {
   await api('/api/license/logout', { method: 'POST', body: '{}' }).catch(() => {});
-  showLicenseOverlay('Logged out. Dobara login ke liye license key daalo.');
+  showLicenseOverlay('Logged out. Enter your license key to login again.');
 });
 async function refreshLoop() {
   try { await refresh(); } catch {}
