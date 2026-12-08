@@ -601,3 +601,15 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
   .acct-form{max-width:640px}
   .toast{bottom:32px}
 }
+
+
+/* License key login + account limit */
+.license-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,27,61,.72);display:grid;place-items:center;padding:18px}
+.license-overlay[hidden]{display:none}
+.license-card{width:min(440px,100%);background:#fff;border-radius:22px;padding:26px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.license-card h2{margin:0 0 10px;color:#191d6b}.license-card p{color:#6b7280;line-height:1.5}
+.license-card label{display:block;font-weight:800;margin:18px 0 7px}
+.license-card input{width:100%;padding:14px;border:1px solid #d1d5db;border-radius:13px;font-size:16px;text-transform:uppercase}
+.license-card button{width:100%;margin-top:14px;padding:14px}
+#licenseLoginMsg{color:#b91c1c;font-weight:700;min-height:22px}
+.license-info-card{margin:12px}.license-info-card h3{margin:0}.license-info-card p{margin:10px 0 0}

@@ -27,11 +27,42 @@ function connectionLabel(profile) {
   return 'Disconnected';
 }
 
+function showLicenseOverlay(message = '') {
+  const overlay = document.getElementById('licenseOverlay');
+  if (overlay) overlay.hidden = false;
+  const msg = document.getElementById('licenseLoginMsg');
+  if (msg && message) msg.textContent = message;
+}
+function hideLicenseOverlay() {
+  const overlay = document.getElementById('licenseOverlay');
+  if (overlay) overlay.hidden = true;
+}
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/license/login')) {
+      showLicenseOverlay(data.error || 'License key required');
+    }
+    throw new Error(data.error || 'Request failed');
+  }
   return data;
+}
+function renderLicenseInfo() {
+  const auth = state.auth;
+  const text = document.getElementById('licenseInfoText');
+  const drawerText = document.getElementById('drawerPlanText');
+  if (!auth) return;
+  hideLicenseOverlay();
+  if (auth.type === 'admin') {
+    if (text) text.textContent = 'Admin / Owner access. WhatsApp accounts unlimited.';
+    if (drawerText) drawerText.textContent = 'Admin Access';
+    return;
+  }
+  const expiry = auth.expiresAt ? new Date(auth.expiresAt).toLocaleDateString('en-IN') : '—';
+  const info = `${auth.usedWhatsAppAccounts} / ${auth.maxWhatsAppAccounts} WhatsApp accounts used. Valid till ${expiry}. Login devices unlimited.`;
+  if (text) text.textContent = info;
+  if (drawerText) drawerText.textContent = `${auth.usedWhatsAppAccounts}/${auth.maxWhatsAppAccounts} Accounts`;
 }
 function activeId() { return state.activeProfileId; }
 function setAddStatus(message) {
@@ -406,6 +437,7 @@ async function testProxy(id, btn) {
 }
 async function refresh() {
   state = await api('/api/state');
+  renderLicenseInfo();
   renderProfiles();
   renderDrawerUser();
   renderProxies();
@@ -1396,6 +1428,28 @@ function wizardInit() {
 wizardInit();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 document.getElementById('refresh').onclick = refresh;
+document.getElementById('licenseLoginBtn')?.addEventListener('click', async () => {
+  const input = document.getElementById('licenseKeyInput');
+  const msg = document.getElementById('licenseLoginMsg');
+  try {
+    await api('/api/license/login', { method: 'POST', body: JSON.stringify({ key: input.value.trim() }) });
+    input.value = '';
+    if (msg) msg.textContent = '';
+    hideLicenseOverlay();
+    settingsLoaded = false;
+    await refresh();
+    showToast('License login ho gaya.');
+  } catch (error) {
+    if (msg) msg.textContent = error.message;
+  }
+});
+document.getElementById('licenseKeyInput')?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') document.getElementById('licenseLoginBtn')?.click();
+});
+document.getElementById('licenseLogoutBtn')?.addEventListener('click', async () => {
+  await api('/api/license/logout', { method: 'POST', body: '{}' }).catch(() => {});
+  showLicenseOverlay('Logged out. Dobara login ke liye license key daalo.');
+});
 async function refreshLoop() {
   try { await refresh(); } catch {}
   const needsFastPoll = (state.profiles || []).some((p) => ['starting', 'qr', 'pairing_code', 'authenticated'].includes(p.status));

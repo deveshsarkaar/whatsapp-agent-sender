@@ -6,9 +6,19 @@
   <title>WhatsApp Agent Sender</title>
   <link rel="manifest" href="/manifest.webmanifest?v=20261206-mobilefix">
   <meta name="theme-color" content="#ffffff">
-  <link rel="stylesheet" href="/style.css?v=20261208-desktop">
+  <link rel="stylesheet" href="/style.css?v=20261208-license">
 </head>
 <body>
+  <div id="licenseOverlay" class="license-overlay" hidden>
+    <section class="license-card">
+      <h2>Enter License Key</h2>
+      <p>Admin ne jo key di hai wo yahan daalo. Login kitne bhi device/browser se ho sakta hai; WhatsApp account limit key ke hisaab se lagegi.</p>
+      <label for="licenseKeyInput">License Key</label>
+      <input id="licenseKeyInput" type="text" autocomplete="off" placeholder="SHWA-XXXXXX-XXXXXX-XXXXXX-XXXXXX">
+      <button type="button" id="licenseLoginBtn" class="btn-purple">Login</button>
+      <p id="licenseLoginMsg" role="status" aria-live="polite"></p>
+    </section>
+  </div>
   <div class="phone-shell">
     <header class="appbar">
       <button id="menuBtn" class="icon-btn" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0f1b3d" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
@@ -54,7 +64,7 @@
       </nav>
       <button class="drawer-plan-card" id="drawerPlanCard">
         <span class="drawer-plan-icon"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#f97316"/></svg></span>
-        <span class="drawer-plan-meta"><b>Pro Plan Active</b></span>
+        <span class="drawer-plan-meta"><b id="drawerPlanText">Pro Plan Active</b></span>
         <span class="drawer-chevron">&rsaquo;</span>
       </button>
     </aside>
@@ -286,6 +296,10 @@
           <div class="hero-art hero-art-accounts" aria-hidden="true">
             <div class="hero-wa-add"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2z"/><path fill="#25d366" d="M12 5.6a6.4 6.4 0 0 0-5.5 9.6l-.8 2.9 3-.8a6.4 6.4 0 1 0 3.3-11.7zm-2.5 3.1c.2-.5.5-.5.7-.5h.4c.2 0 .4 0 .6.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.2-.3.4-.1.7.2.4.9 1.4 1.9 2.3 1.4 1.1 2.2 1.3 2.5 1.2.3-.1.7-.7.9-1 .2-.3.3-.3.6-.2l1.6.8c.3.1.5.2.5.4 0 .2-.2.9-.7 1.3-.5.4-1 .5-1.4.5-.4 0-1.8-.3-3.4-1.6-1.3-1-2.1-2.3-2.4-2.7-.3-.4 0-.6.2-.8l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-.8-1.8z"/></svg><span class="hero-wa-plus">+</span></div>
           </div>
+        </section>
+        <section class="card license-info-card" id="licenseInfoCard">
+          <div class="row-between"><h3>License</h3><button type="button" id="licenseLogoutBtn" class="light-btn">Logout Key</button></div>
+          <p id="licenseInfoText" class="muted">License information loading...</p>
         </section>
         <button type="button" id="addNewAccount" class="create-campaign-btn">+ Add New WhatsApp Account</button>
         <section class="card">
@@ -757,6 +771,6 @@
     </nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261207-ui"></script>
+  <script src="/app.js?v=20261208-license"></script>
 </body>
 </html>

@@ -24,10 +24,33 @@ the whole thing from its own sandbox, with no human help:
 - **Repo notes for agents:** `AGENTS.md` at the repo root — project layout,
   tests, and deploy notes.
 
-Honest notes, in short: there is currently **no auth** on any endpoint; this
-is **WhatsApp Web automation, not the official API**, so ban/logout risk is
-real and nothing here makes a ban impossible. Only message people who agreed
-to be contacted.
+Honest notes, in short: this is **WhatsApp Web automation, not the official
+API**, so ban/logout risk is real and nothing here makes a ban impossible.
+Only message people who agreed to be contacted.
+
+## Admin panel + license keys
+
+Set a strong admin password on the server and restart:
+
+```bash
+ADMIN_PASSWORD='your-strong-password' npm start
+```
+
+- Admin panel: `https://admin.whatsapp.softwarehub.tech` in production
+  (the admin subdomain must point to the same app/container), or
+  `http://localhost:3000/admin` locally.
+- Admin can generate a key with validity (for example 30 days = 1 month,
+  90 days = 3 months, or custom days) and a WhatsApp account limit.
+- Customer enters the key on the main sender site. Login from unlimited
+  browsers/devices is allowed; the limit is only on how many WhatsApp
+  accounts/profiles that key can add.
+- Validity can start on first login or from generation day.
+- Deleting, revoking or changing/regenerating a key logs out every browser
+  using that key. The old key then stops working everywhere.
+- Keys and session tokens are stored only as hashes in `data/licenses.json`.
+- When `ADMIN_PASSWORD` is set or any license exists, API routes require an
+  admin session, license session, or `X-License-Key` header. Local owner mode
+  with neither remains open unless `LICENSE_AUTH_REQUIRED=true`.
 
 ## Connect WhatsApp
 
@@ -35,6 +58,8 @@ to be contacted.
 2. Click **Start / QR** and scan the QR from WhatsApp > Linked devices.
 3. Or click **Pairing code**. WhatsApp pairing code is entered inside WhatsApp Linked Devices. It is **not** an SMS OTP.
 4. Add more profiles anytime and switch the active profile from the profile list. Each profile keeps separate local WhatsApp auth storage under `data/wwebjs_auth` (gitignored).
+
+Connection reliability: duplicate starts for one profile are serialized so two Chromium processes never fight over the same session; a stale Chromium lock left by an old container/process is cleared automatically before launch (session data is preserved); saved profiles restart one at a time after a server/VPS restart; transient connect failures retry automatically in the same QR or pairing-code mode. A forced WhatsApp logout still needs a fresh QR/pairing-code relink — that cannot be bypassed.
 
 ## Send
 
@@ -66,7 +91,7 @@ A stable fingerprint is created for each profile and saved in `data/fingerprints
 
 - Use dry-run first.
 - Anti-ban behaviour is ON by default (Settings → Sending Settings → Anti-Ban Settings): random delay between messages (default 8–25 seconds), a long random break (default 5–15 minutes) after every 10 messages, typing simulation, and message variation — write `{option A|option B}` in a message and each person gets a different version. Group adds use the same random delays. A daily per-account limit can be set; 0 means unlimited. On reconnect, a different enabled residential proxy is used when one exists, and the fingerprint can optionally rotate too. None of this makes a ban impossible — WhatsApp can still restrict any number, especially for repeated identical promotional messages. Only message or add people who agreed to be contacted.
-- There is no limit on the number of WhatsApp accounts/profiles, and no limit on recipients (Max recipients 0 = unlimited). Every account can be viewed (Accounts → View), logged out, or removed individually.
+- Owner/admin accounts are unlimited; license customers are limited to the WhatsApp account count set on their key. There is no recipient limit (Max recipients 0 = unlimited). Every account can be viewed (Accounts → View), logged out, or removed individually.
 - **Live Delay Timer (Dashboard):** while a bulk send is running, the Dashboard shows a live countdown to the next message (Sent X of Y) and the current delay range. Change the min/max delay seconds and tap Apply Delay — the new delay applies to the messages not sent yet, and it is also saved to Settings for the next send. It never speeds up a message already sending, and it does not change the proxy or IP mid-run.
 - **Send by WhatsApp Chat ID (@lid):** message people by their Chat ID instead of a phone number — Sender page → Select Recipients → Chat IDs. Paste one Chat ID per line (like 123456789012345@lid) or upload an Excel / CSV file of Chat IDs. Type the message above it and Send Now sends it to all of them. Chat IDs go through the exact same pipeline as numbers, so bulk variants (a different wording per person), random 8–25 second gaps between messages, batch breaks, typing simulation and the Live Delay Timer all apply. A Chat ID is sent exactly as-is — never converted to a phone number — and bare numbers are never treated as Chat IDs.
 - **Communities (auto-load + member Chat IDs):** the connected number's joined communities load automatically on the Contacts page (announcement group + subgroups). Tick one community or Select All, tap Export Chat IDs, and every member's Chat ID is exported as a CSV (Name, Number, ChatID, Source, ParticipantRole) — including members whose phone number is not known. Tap "Send to these Chat IDs" to load them into the Sender page and message them.

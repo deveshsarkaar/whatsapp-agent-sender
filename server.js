@@ -12,6 +12,7 @@ const { listOptOuts, addOptOut, removeOptOut } = require('./src/optouts');
 const { readJson, writeJson, appendLog } = require('./src/store');
 const { getAntiBan, normalizeAntiBan } = require('./src/antiBan');
 const { generateVariants } = require('./src/variants');
+const { licenseStore, publicLicense, sha256 } = require('./src/licenses');
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -44,7 +45,197 @@ function pruneLiveRuns() {
   for (const run of done.slice(5)) liveRuns.delete(run.id);
 }
 
+
+// --- License keys + admin panel auth ---
+// Admin panel lives on admin.<sender-domain>. Admin generates keys with
+// validity days + WhatsApp account limit. Login devices are unlimited;
+// only WhatsApp accounts/profiles per key are limited. Deleting,
+// revoking or regenerating a key deletes all its login sessions, so
+// every browser using that key is logged out on the next request.
+const LICENSE_COOKIE = 'wa_license_session';
+const ADMIN_COOKIE = 'wa_admin_session';
+const loginAttempts = new Map();
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    out[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return out;
+}
+
+function isLocalHost(req) {
+  return ['localhost', '127.0.0.1', '::1'].includes(String(req.hostname || '').toLowerCase());
+}
+
+function isAdminHost(req) {
+  const host = String(req.hostname || '').toLowerCase();
+  return host.startsWith('admin.') || (process.env.ADMIN_HOST && host === process.env.ADMIN_HOST.toLowerCase());
+}
+
+function cookieDomain(req) {
+  const host = String(req.hostname || '').toLowerCase();
+  if (host.startsWith('admin.')) return `.${host.slice('admin.'.length)}`;
+  if (host === 'whatsapp.softwarehub.tech') return '.whatsapp.softwarehub.tech';
+  return null;
+}
+
+function setAuthCookie(req, res, name, token, maxAgeSec, shareSubdomains = false) {
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const parts = [`${name}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSec}`];
+  if (secure) parts.push('Secure');
+  const domain = shareSubdomains ? cookieDomain(req) : null;
+  if (domain) parts.push(`Domain=${domain}`);
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function clearAuthCookie(req, res, name, shareSubdomains = false) {
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const parts = [`${name}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (secure) parts.push('Secure');
+  const domain = shareSubdomains ? cookieDomain(req) : null;
+  if (domain) parts.push(`Domain=${domain}`);
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+function adminPasswordFingerprint() {
+  return process.env.ADMIN_PASSWORD ? sha256(process.env.ADMIN_PASSWORD) : null;
+}
+
+function authRequired() {
+  if (process.env.LICENSE_AUTH_REQUIRED === 'false') return false;
+  if (process.env.LICENSE_AUTH_REQUIRED === 'true') return true;
+  return Boolean(process.env.ADMIN_PASSWORD || licenseStore.listLicenses().length);
+}
+
+function rateLimitLogin(req, res, scope) {
+  const key = `${scope}:${req.ip || req.socket?.remoteAddress || 'unknown'}`;
+  const now = Date.now();
+  const recent = (loginAttempts.get(key) || []).filter((at) => now - at < 15 * 60 * 1000);
+  if (recent.length >= 10) {
+    res.status(429).json({ error: 'Too many login attempts. Try again after 15 minutes.' });
+    return false;
+  }
+  recent.push(now);
+  loginAttempts.set(key, recent);
+  return true;
+}
+
+function clearLoginAttempts(req, scope) {
+  loginAttempts.delete(`${scope}:${req.ip || req.socket?.remoteAddress || 'unknown'}`);
+}
+
+function getAuth(req) {
+  const cookies = parseCookies(req);
+  const fingerprint = adminPasswordFingerprint();
+  if (fingerprint && licenseStore.validateAdminSession(cookies[ADMIN_COOKIE], fingerprint)) {
+    return { type: 'admin', isAdmin: true, licenseId: null, license: null };
+  }
+  const sessionAuth = licenseStore.validateSession(cookies[LICENSE_COOKIE]);
+  if (sessionAuth) {
+    return { type: 'license', isAdmin: false, licenseId: sessionAuth.license.id, license: sessionAuth.license };
+  }
+  const headerKey = req.headers['x-license-key'] || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (headerKey) {
+    const result = licenseStore.validateKey(headerKey, { activate: true });
+    if (result.ok) return { type: 'license', isAdmin: false, licenseId: result.license.id, license: result.license };
+  }
+  if (!authRequired()) return { type: 'owner', isAdmin: true, licenseId: null, license: null };
+  return null;
+}
+
+function authLicenseId(req) {
+  return req.auth?.licenseId || null;
+}
+
+function profileById(id) {
+  return (manager.profiles().profiles || []).find((profile) => profile.id === id) || null;
+}
+
+function ownedProfile(req, id) {
+  const profile = profileById(id);
+  if (!profile || (profile.licenseId || null) !== authLicenseId(req)) return null;
+  return profile;
+}
+
+function usedWhatsAppAccounts(licenseId) {
+  return (manager.profiles().profiles || []).filter((profile) => (profile.licenseId || null) === (licenseId || null)).length;
+}
+
+function publicAuth(req) {
+  if (!req.auth) return null;
+  if (req.auth.isAdmin) return { type: 'admin', label: 'Admin / Owner', maxWhatsAppAccounts: null, usedWhatsAppAccounts: usedWhatsAppAccounts(null), expiresAt: null };
+  return {
+    type: 'license',
+    ...publicLicense(req.auth.license),
+    usedWhatsAppAccounts: usedWhatsAppAccounts(req.auth.licenseId)
+  };
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.auth?.isAdmin) return res.status(403).json({ error: 'Admin access required' });
+  return next();
+}
+
+function settingsForLicense(licenseId) {
+  const globalSettings = readJson('settings.json', {});
+  if (!licenseId) return globalSettings;
+  const licenseSettings = licenseStore.getLicenseSettings(licenseId);
+  return { ...globalSettings, ...licenseSettings, proxies: undefined, webhookUrl: undefined };
+}
+
+function antiBanForLicense(licenseId) {
+  return getAntiBan(settingsForLicense(licenseId));
+}
+
+async function stopLicenseWork(licenseId, reason) {
+  const profileIds = new Set((manager.profiles().profiles || [])
+    .filter((profile) => (profile.licenseId || null) === licenseId)
+    .map((profile) => profile.id));
+  const schedules = readJson('schedules.json', []);
+  let schedulesChanged = false;
+  for (const schedule of schedules) {
+    if (schedule.licenseId === licenseId || profileIds.has(schedule.payload?.profileId)) {
+      schedule.enabled = false;
+      schedule.updatedAt = new Date().toISOString();
+      stopSchedule(schedule.id);
+      schedulesChanged = true;
+    }
+  }
+  if (schedulesChanged) writeJson('schedules.json', schedules);
+  const jobs = readJson('add-jobs.json', []);
+  let jobsChanged = false;
+  for (const job of jobs) {
+    if (job.licenseId === licenseId || profileIds.has(job.profileId)) {
+      job.enabled = false;
+      job.updatedAt = new Date().toISOString();
+      stopAddJob(job.id);
+      jobsChanged = true;
+    }
+  }
+  if (jobsChanged) writeJson('add-jobs.json', jobs);
+  for (const run of liveRuns.values()) {
+    if (run.licenseId === licenseId || profileIds.has(run.profileId)) {
+      run.stopRequested = true;
+      run.paused = false;
+    }
+  }
+  for (const profileId of profileIds) {
+    await manager.stopProfileClient(profileId, reason).catch(() => {});
+  }
+}
+
 app.use(express.json({ limit: '2mb' }));
+app.get('/', (req, res, next) => {
+  if (isAdminHost(req)) return res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  return next();
+});
+app.get('/admin', (req, res) => {
+  if (isAdminHost(req) || isLocalHost(req)) return res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  return res.status(404).send('Not found');
+});
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders(res, filePath) {
     if (/\.(html|js|css|webmanifest)$/.test(filePath) || filePath.endsWith('sw.js')) {
@@ -54,13 +245,19 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 function activeProfileId(req) {
-  return req.body?.profileId || req.query?.profileId || manager.profiles().activeProfileId;
+  const requested = req.body?.profileId || req.query?.profileId;
+  if (requested) return ownedProfile(req, requested)?.id || null;
+  return manager.activeProfileIdForLicense(authLicenseId(req));
 }
 
 // Settings as sent to the UI: proxy passwords are stripped, so a state
 // dump / Raw Status view never leaks them.
-function publicSettings() {
-  const settings = readJson('settings.json', {});
+function publicSettings(req) {
+  const settings = settingsForLicense(authLicenseId(req));
+  if (!req.auth?.isAdmin) {
+    const { proxies: _proxies, webhookUrl: _webhookUrl, ...safeSettings } = settings;
+    return { ...safeSettings, antiBan: getAntiBan(settings), proxies: [] };
+  }
   return { ...settings, antiBan: getAntiBan(settings), proxies: sanitizeProxies(settings.proxies) };
 }
 
@@ -83,9 +280,16 @@ function writeProxies(proxies) {
   return proxies;
 }
 
-async function runSend({ profileId, message, groupIds = [], numbers = [], senderIds = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0, mediaId = null, greetingEnabled = true, footerEnabled = false }) {
+async function runSend({ profileId, licenseId = undefined, message, groupIds = [], numbers = [], senderIds = [], dryRun = false, delayMs = 0, randomDelayMs = 0, maxRecipients = 0, antiBan: antiBanOverride, variants = null, variantCount = 0, mediaId = null, greetingEnabled = true, footerEnabled = false }) {
   if (!profileId) throw new Error('Profile required');
   if (!message) throw new Error('Message required');
+  const profile = profileById(profileId);
+  if (!profile) throw new Error('Profile not found');
+  const ownerLicenseId = licenseId === undefined ? (profile.licenseId || null) : (licenseId || null);
+  if ((profile.licenseId || null) !== ownerLicenseId) throw new Error('Profile not found');
+  if (ownerLicenseId && !licenseStore.isLicenseActive(ownerLicenseId)) {
+    throw new Error('License key is expired, revoked or deleted');
+  }
   const recipients = [
     ...groupIds.map((id) => ({ type: 'group', id, label: id })),
     ...numbers.map((number) => ({ type: 'number', id: number, label: number })),
@@ -95,25 +299,25 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
     ...senderIds.map((id) => ({ type: 'lid', id, label: id }))
   ];
   if (!recipients.length) throw new Error('No recipients selected');
-  const antiBan = antiBanOverride ? normalizeAntiBan(antiBanOverride) : getAntiBan(readJson('settings.json', {}));
+  const antiBan = antiBanOverride ? normalizeAntiBan(antiBanOverride) : antiBanForLicense(ownerLicenseId);
   // Bulk variants: generate N different wordings server-side when asked
   // (variantCount > 0) and no explicit variant list was supplied.
   const variantList = Array.isArray(variants) && variants.length
     ? variants
     : (Number(variantCount) > 0 ? generateVariants(message, variantCount, { greeting: greetingEnabled !== false, footer: footerEnabled === true }).variants : null);
   // Media attachment: the message text is sent as its caption.
-  const messageMedia = mediaId ? mediaToMessageMedia(mediaId) : null;
+  const messageMedia = mediaId ? mediaToMessageMedia(mediaId, ownerLicenseId) : null;
   if (mediaId && !messageMedia) throw new Error('Attached file is no longer available — attach it again');
   const media = messageMedia ? { messageMedia } : null;
   // Opt-out list: these people are never messaged, in any run.
-  const optOuts = listOptOuts();
+  const optOuts = listOptOuts(ownerLicenseId);
   const client = dryRun ? manager.getClient(profileId) : await manager.ensureReady(profileId);
   // Live Delay Timer: register this run so the dashboard can show the
   // countdown and the user can change the delay while it is running.
   // The delay is re-read before every message (see src/sender.js), so a
   // mid-run change applies to the messages not sent yet.
   const run = {
-    id: `run-${Date.now()}-${Math.floor(Math.random() * 10000)}`, kind: 'send', profileId,
+    id: `run-${Date.now()}-${Math.floor(Math.random() * 10000)}`, kind: 'send', profileId, licenseId: ownerLicenseId,
     status: 'running', sent: 0, failed: 0, uncertain: 0, total: recipients.length, nextAt: null, nextKind: null,
     minDelaySec: antiBan.minDelaySec, maxDelaySec: antiBan.maxDelaySec,
     delayOverride: null, paused: false, stopRequested: false,
@@ -121,7 +325,7 @@ async function runSend({ profileId, message, groupIds = [], numbers = [], sender
   };
   liveRuns.set(run.id, run);
   pruneLiveRuns();
-  const readAntiBan = () => run.delayOverride || getAntiBan(readJson('settings.json', {}));
+  const readAntiBan = () => run.delayOverride || antiBanForLicense(ownerLicenseId);
   const control = { isPaused: () => run.paused, isStopped: () => run.stopRequested };
   const onTick = (tick) => {
     run.sent = tick.sentCount;
@@ -161,7 +365,16 @@ function startSchedule(schedule) {
   const begin = () => {
   const timer = setInterval(async () => {
     try {
-      const { results } = await runSend(schedule.payload);
+      const scheduleLicenseId = schedule.licenseId || profileById(schedule.payload?.profileId)?.licenseId || null;
+      if (scheduleLicenseId && !licenseStore.isLicenseActive(scheduleLicenseId)) {
+        schedule.enabled = false;
+        const schedules = readJson('schedules.json', []);
+        const saved = schedules.find((item) => item.id === schedule.id);
+        if (saved) { saved.enabled = false; saved.updatedAt = new Date().toISOString(); writeJson('schedules.json', schedules); }
+        stopSchedule(schedule.id);
+        return;
+      }
+      const { results } = await runSend({ ...schedule.payload, licenseId: scheduleLicenseId });
       appendLog({ type: 'schedule_run', scheduleId: schedule.id, results });
     } catch (error) {
       appendLog({ type: 'schedule_error', scheduleId: schedule.id, reason: error.message });
@@ -189,9 +402,18 @@ function saveAddJob(job) {
 
 async function runAddBatch(job) {
   if (!job.enabled || !job.remaining?.length) return;
+  const jobLicenseId = job.licenseId || profileById(job.profileId)?.licenseId || null;
+  if (jobLicenseId && !licenseStore.isLicenseActive(jobLicenseId)) {
+    job.enabled = false;
+    job.lastError = 'License key is expired, revoked or deleted';
+    job.updatedAt = new Date().toISOString();
+    saveAddJob(job);
+    stopAddJob(job.id);
+    return;
+  }
   const batch = job.remaining.slice(0, job.batchSize);
   try {
-    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs, batchDelayMs: job.batchDelayMs, inviteOnFail: job.inviteOnFail !== false, antiBan: getAntiBan(readJson('settings.json', {})) });
+    const { group, results } = await addParticipantsBatch(manager, job.profileId, job.groupId, batch, { delayMs: job.delayMs, batchDelayMs: job.batchDelayMs, inviteOnFail: job.inviteOnFail !== false, antiBan: antiBanForLicense(jobLicenseId) });
     const processed = new Set(results.map((r) => r.number));
     job.remaining = job.remaining.filter((number) => !processed.has(number));
     job.results = [...(job.results || []), ...results].slice(-500);
@@ -233,18 +455,159 @@ function stopAddJob(id) {
   }
 }
 
+
+// --- License login (main sender site) ---
+app.post('/api/license/login', (req, res) => {
+  if (!rateLimitLogin(req, res, 'license')) return;
+  const result = licenseStore.validateKey(req.body?.key, { activate: true });
+  if (!result.ok) return res.status(401).json({ error: result.error });
+  clearLoginAttempts(req, 'license');
+  const token = licenseStore.createSession(result.license.id);
+  const maxAgeSec = result.license.expiresAt
+    ? Math.max(60, Math.min(30 * 24 * 60 * 60, Math.floor((new Date(result.license.expiresAt).getTime() - Date.now()) / 1000)))
+    : 30 * 24 * 60 * 60;
+  setAuthCookie(req, res, LICENSE_COOKIE, token, maxAgeSec);
+  req.auth = { type: 'license', isAdmin: false, licenseId: result.license.id, license: result.license };
+  return res.json({ ok: true, auth: publicAuth(req) });
+});
+
+app.post('/api/license/logout', (req, res) => {
+  const cookies = parseCookies(req);
+  licenseStore.deleteSession(cookies[LICENSE_COOKIE]);
+  clearAuthCookie(req, res, LICENSE_COOKIE);
+  res.json({ ok: true });
+});
+
+app.get('/api/license/me', (req, res) => {
+  req.auth = getAuth(req);
+  if (!req.auth) return res.status(401).json({ error: 'License key required' });
+  return res.json({ auth: publicAuth(req), authRequired: authRequired() });
+});
+
+// --- Admin login + key management (admin subdomain) ---
+function requireAdminHost(req, res, next) {
+  if (!isAdminHost(req) && !isLocalHost(req)) return res.status(404).json({ error: 'Not found' });
+  return next();
+}
+
+app.post('/api/admin/login', requireAdminHost, (req, res) => {
+  if (!process.env.ADMIN_PASSWORD) {
+    return res.status(503).json({ error: 'Admin password is not set on the server. Set ADMIN_PASSWORD and restart the app.' });
+  }
+  if (!rateLimitLogin(req, res, 'admin')) return;
+  if (sha256(req.body?.password || '') !== adminPasswordFingerprint()) {
+    return res.status(401).json({ error: 'Wrong admin password' });
+  }
+  clearLoginAttempts(req, 'admin');
+  const token = licenseStore.createAdminSession(adminPasswordFingerprint());
+  setAuthCookie(req, res, ADMIN_COOKIE, token, 12 * 60 * 60, true);
+  return res.json({ ok: true });
+});
+
+app.post('/api/admin/logout', requireAdminHost, (req, res) => {
+  const cookies = parseCookies(req);
+  licenseStore.deleteAdminSession(cookies[ADMIN_COOKIE]);
+  clearAuthCookie(req, res, ADMIN_COOKIE, true);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/me', requireAdminHost, (req, res) => {
+  req.auth = getAuth(req);
+  if (!req.auth?.isAdmin || req.auth.type !== 'admin') {
+    return res.status(401).json({ error: 'Admin login required', adminConfigured: Boolean(process.env.ADMIN_PASSWORD) });
+  }
+  return res.json({ ok: true, adminConfigured: true });
+});
+
+function requireAdminSession(req, res, next) {
+  req.auth = getAuth(req);
+  if (!req.auth?.isAdmin || req.auth.type !== 'admin') return res.status(401).json({ error: 'Admin login required' });
+  return next();
+}
+
+app.get('/api/admin/licenses', requireAdminHost, requireAdminSession, (req, res) => {
+  const licenses = licenseStore.listLicenses().map((license) => ({
+    ...license,
+    usedWhatsAppAccounts: usedWhatsAppAccounts(license.id)
+  }));
+  res.json({ licenses });
+});
+
+app.post('/api/admin/licenses', requireAdminHost, requireAdminSession, (req, res) => {
+  try {
+    const created = licenseStore.createLicense(req.body || {});
+    res.json({ ...created, license: { ...created.license, usedWhatsAppAccounts: 0, activeLoginSessions: 0 } });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/admin/licenses/:id/regenerate', requireAdminHost, requireAdminSession, async (req, res) => {
+  const result = licenseStore.regenerateLicenseKey(req.params.id);
+  if (!result) return res.status(404).json({ error: 'License not found' });
+  await stopLicenseWork(req.params.id, 'License key changed by admin');
+  return res.json(result);
+});
+
+app.post('/api/admin/licenses/:id/revoke', requireAdminHost, requireAdminSession, async (req, res) => {
+  const result = licenseStore.revokeLicense(req.params.id);
+  if (!result) return res.status(404).json({ error: 'License not found' });
+  await stopLicenseWork(req.params.id, 'License key revoked by admin');
+  return res.json(result);
+});
+
+app.post('/api/admin/licenses/:id/reactivate', requireAdminHost, requireAdminSession, (req, res) => {
+  const license = licenseStore.reactivateLicense(req.params.id);
+  if (!license) return res.status(404).json({ error: 'License not found' });
+  return res.json({ license });
+});
+
+app.post('/api/admin/licenses/:id/extend', requireAdminHost, requireAdminSession, (req, res) => {
+  try {
+    const license = licenseStore.updateLicense(req.params.id, { extendDays: req.body?.days, reactivate: req.body?.reactivate === true });
+    if (!license) return res.status(404).json({ error: 'License not found' });
+    return res.json({ license });
+  } catch (error) { return res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/admin/licenses/:id/update', requireAdminHost, requireAdminSession, (req, res) => {
+  try {
+    const license = licenseStore.updateLicense(req.params.id, req.body || {});
+    if (!license) return res.status(404).json({ error: 'License not found' });
+    return res.json({ license: { ...license, usedWhatsAppAccounts: usedWhatsAppAccounts(license.id) } });
+  } catch (error) { return res.status(400).json({ error: error.message }); }
+});
+
+app.delete('/api/admin/licenses/:id', requireAdminHost, requireAdminSession, async (req, res) => {
+  const result = licenseStore.deleteLicense(req.params.id);
+  if (!result) return res.status(404).json({ error: 'License not found' });
+  await stopLicenseWork(req.params.id, 'License key deleted by admin');
+  return res.json(result);
+});
+
+// Every other API route needs an admin session, a valid license session,
+// or a valid X-License-Key header. Version/OpenAPI stay public.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/version' || req.path === '/openapi.json') return next();
+  req.auth = getAuth(req);
+  if (!req.auth) return res.status(401).json({ error: 'License key required' });
+  return next();
+});
+
 app.get('/api/state', async (req, res) => {
   await manager.syncAllStates().catch(() => {});
+  const licenseId = authLicenseId(req);
+  const ownedProfileIds = new Set(manager.profilesForLicense(licenseId).map((profile) => profile.id));
+  const belongsToAuth = (item, profileId) => (item?.licenseId || null) === licenseId || ownedProfileIds.has(profileId);
   res.json({
-    ...manager.publicState(),
-    schedules: readJson('schedules.json', []),
-    addJobs: readJson('add-jobs.json', []),
-    templates: readJson('templates.json', []),
-    savedLists: readJson('saved-lists.json', []),
-    settings: publicSettings(),
-    proxies: sanitizeProxies(readProxies()),
-    autoReplies: readJson('auto-replies.json', []),
-    logs: readJson('logs.json', []).slice(-200)
+    ...manager.publicState({ licenseId }),
+    auth: publicAuth(req),
+    schedules: readJson('schedules.json', []).filter((schedule) => belongsToAuth(schedule, schedule.payload?.profileId)),
+    addJobs: readJson('add-jobs.json', []).filter((job) => belongsToAuth(job, job.profileId)),
+    templates: readJson('templates.json', []).filter((template) => (template.licenseId || null) === licenseId),
+    savedLists: readJson('saved-lists.json', []).filter((list) => (list.licenseId || null) === licenseId),
+    settings: publicSettings(req),
+    proxies: req.auth?.isAdmin ? sanitizeProxies(readProxies()) : [],
+    autoReplies: readJson('auto-replies.json', []).filter((rule) => (rule.licenseId || null) === licenseId),
+    logs: readJson('logs.json', []).filter((log) => belongsToAuth(log, log.profileId)).slice(-200)
   });
 });
 
@@ -261,42 +624,51 @@ app.get('/api/openapi.json', (req, res) => {
 
 app.post('/api/templates', (req, res) => {
   const templates = readJson('templates.json', []);
-  const template = { id: `template-${Date.now()}`, name: req.body.name || 'Template', message: req.body.message || '', createdAt: new Date().toISOString() };
+  const template = { id: `template-${Date.now()}`, licenseId: authLicenseId(req), name: req.body.name || 'Template', message: req.body.message || '', createdAt: new Date().toISOString() };
   if (!template.message) return res.status(400).json({ error: 'Enter a template message' });
   templates.push(template); writeJson('templates.json', templates); res.json(template);
 });
 app.delete('/api/templates/:id', (req, res) => {
-  writeJson('templates.json', readJson('templates.json', []).filter((t) => t.id !== req.params.id)); res.json({ ok: true });
+  writeJson('templates.json', readJson('templates.json', []).filter((t) => !(t.id === req.params.id && (t.licenseId || null) === authLicenseId(req)))); res.json({ ok: true });
 });
 
 app.post('/api/saved-lists', (req, res) => {
   const lists = readJson('saved-lists.json', []);
-  const list = { id: `list-${Date.now()}`, name: req.body.name || 'Saved list', groupIds: req.body.groupIds || [], numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])], createdAt: new Date().toISOString() };
+  const list = { id: `list-${Date.now()}`, licenseId: authLicenseId(req), name: req.body.name || 'Saved list', groupIds: req.body.groupIds || [], numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])], createdAt: new Date().toISOString() };
   lists.push(list); writeJson('saved-lists.json', lists); res.json(list);
 });
 app.delete('/api/saved-lists/:id', (req, res) => {
-  writeJson('saved-lists.json', readJson('saved-lists.json', []).filter((l) => l.id !== req.params.id)); res.json({ ok: true });
+  writeJson('saved-lists.json', readJson('saved-lists.json', []).filter((l) => !(l.id === req.params.id && (l.licenseId || null) === authLicenseId(req)))); res.json({ ok: true });
 });
 
 app.post('/api/settings', (req, res) => {
   // Proxies are managed only via /api/proxies: a settings save carrying
   // the sanitised (password-stripped) proxy list must never overwrite
   // the stored passwords.
-  const { proxies: _ignored, ...body } = req.body || {};
+  const { proxies: _ignored, webhookUrl, ...body } = req.body || {};
   if (body.antiBan) body.antiBan = normalizeAntiBan(body.antiBan);
+  if (!req.auth?.isAdmin) {
+    const allowed = {};
+    for (const key of ['antiBan', 'autoReplyEnabled', 'speed', 'retry', 'after', 'order', 'language', 'theme', 'appName', 'deliveryReports', 'autoCleanLogs']) {
+      if (body[key] !== undefined) allowed[key] = body[key];
+    }
+    const saved = licenseStore.saveLicenseSettings(authLicenseId(req), allowed);
+    return res.json({ ...settingsForLicense(authLicenseId(req)), ...saved, antiBan: antiBanForLicense(authLicenseId(req)) });
+  }
   const settings = { ...readJson('settings.json', {}), ...body, updatedAt: new Date().toISOString() };
-  writeJson('settings.json', settings); res.json(settings);
+  if (webhookUrl !== undefined) settings.webhookUrl = webhookUrl;
+  writeJson('settings.json', settings); return res.json(settings);
 });
 
 // --- Residential proxies (paid third-party service, not included) ---
 // Passwords are stored in data/settings.json and never returned: every
 // response goes through sanitizeProxy(). A proxy only takes effect on
 // the next profile start / reconnect.
-app.get('/api/proxies', (req, res) => {
+app.get('/api/proxies', requireAdmin, (req, res) => {
   res.json(sanitizeProxies(readProxies()));
 });
 
-app.post('/api/proxies', (req, res) => {
+app.post('/api/proxies', requireAdmin, (req, res) => {
   try {
     const proxy = validateProxyInput(req.body || {});
     const proxies = readProxies();
@@ -306,7 +678,7 @@ app.post('/api/proxies', (req, res) => {
   } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
-app.delete('/api/proxies/:id', (req, res) => {
+app.delete('/api/proxies/:id', requireAdmin, (req, res) => {
   const proxies = readProxies().filter((p) => p.id !== req.params.id);
   writeProxies(proxies);
   // Profiles that pointed at the deleted proxy fall back to random.
@@ -319,7 +691,7 @@ app.delete('/api/proxies/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/proxies/:id/test', async (req, res) => {
+app.post('/api/proxies/:id/test', requireAdmin, async (req, res) => {
   // Real connection check: fetch the public IP through this proxy and
   // report the IP the internet sees. The proxy URL (with password) is
   // built in memory only — never logged and never returned.
@@ -345,7 +717,7 @@ app.post('/api/proxies/:id/test', async (req, res) => {
   }
 });
 
-app.post('/api/profiles/:id/proxy', (req, res) => {
+app.post('/api/profiles/:id/proxy', requireAdmin, (req, res) => {
   try {
     const profile = manager.setProfileProxy(req.params.id, req.body.proxyId || null);
     res.json(profile);
@@ -354,20 +726,20 @@ app.post('/api/profiles/:id/proxy', (req, res) => {
 
 app.post('/api/auto-replies', (req, res) => {
   const rules = readJson('auto-replies.json', []);
-  const rule = { id: `auto-${Date.now()}`, keyword: req.body.keyword || '', reply: req.body.reply || '', enabled: req.body.enabled !== false };
+  const rule = { id: `auto-${Date.now()}`, licenseId: authLicenseId(req), keyword: req.body.keyword || '', reply: req.body.reply || '', enabled: req.body.enabled !== false };
   if (!rule.keyword || !rule.reply) return res.status(400).json({ error: 'Enter a keyword and a reply' });
   rules.push(rule); writeJson('auto-replies.json', rules); res.json(rule);
 });
 app.post('/api/auto-replies/:id/toggle', (req, res) => {
-  const rules = readJson('auto-replies.json', []); const rule = rules.find((r) => r.id === req.params.id);
+  const rules = readJson('auto-replies.json', []); const rule = rules.find((r) => r.id === req.params.id && (r.licenseId || null) === authLicenseId(req));
   if (!rule) return res.status(404).json({ error: 'Rule not found' });
   rule.enabled = !rule.enabled; writeJson('auto-replies.json', rules); res.json(rule);
 });
 app.delete('/api/auto-replies/:id', (req, res) => {
-  writeJson('auto-replies.json', readJson('auto-replies.json', []).filter((r) => r.id !== req.params.id)); res.json({ ok: true });
+  writeJson('auto-replies.json', readJson('auto-replies.json', []).filter((r) => !(r.id === req.params.id && (r.licenseId || null) === authLicenseId(req)))); res.json({ ok: true });
 });
 
-app.post('/api/webhook/test', async (req, res) => {
+app.post('/api/webhook/test', requireAdmin, async (req, res) => {
   try {
     const url = new URL(req.body.url || readJson('settings.json', {}).webhookUrl || '');
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Webhook URL must start with http:// or https://');
@@ -377,53 +749,68 @@ app.post('/api/webhook/test', async (req, res) => {
 });
 
 app.get('/api/export/logs.csv', (req, res) => {
-  const logs = readJson('logs.json', []);
+  const ownedProfileIds = new Set(manager.profilesForLicense(authLicenseId(req)).map((profile) => profile.id));
+  const logs = readJson('logs.json', []).filter((log) => (log.licenseId || null) === authLicenseId(req) || ownedProfileIds.has(log.profileId));
   const rows = [['at', 'type', 'profileId', 'label', 'chatId', 'status', 'reason'], ...logs.map((l) => [l.at || '', l.type || '', l.profileId || '', l.label || '', l.chatId || '', l.status || '', l.reason || ''])];
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   res.setHeader('Content-Type', 'text/csv'); res.setHeader('Content-Disposition', 'attachment; filename="whatsapp-logs.csv"'); res.send(csv);
 });
-app.post('/api/data/clear-logs', (req, res) => { writeJson('logs.json', []); res.json({ ok: true }); });
+app.post('/api/data/clear-logs', (req, res) => {
+  const ownedProfileIds = new Set(manager.profilesForLicense(authLicenseId(req)).map((profile) => profile.id));
+  writeJson('logs.json', readJson('logs.json', []).filter((log) => !((log.licenseId || null) === authLicenseId(req) || ownedProfileIds.has(log.profileId))));
+  res.json({ ok: true });
+});
 app.delete('/api/group-add-jobs/:id', (req, res) => {
-  stopAddJob(req.params.id); writeJson('add-jobs.json', readJson('add-jobs.json', []).filter((j) => j.id !== req.params.id)); res.json({ ok: true });
+  const jobs = readJson('add-jobs.json', []);
+  const job = jobs.find((j) => j.id === req.params.id && ((j.licenseId || null) === authLicenseId(req) || ownedProfile(req, j.profileId)));
+  if (!job) return res.status(404).json({ error: 'Add job not found' });
+  stopAddJob(req.params.id);
+  writeJson('add-jobs.json', jobs.filter((j) => j.id !== req.params.id));
+  return res.json({ ok: true });
 });
 
 app.post('/api/profiles', (req, res) => {
-  // No limit on the number of WhatsApp accounts/profiles.
-  const profile = manager.createProfile(req.body.name, req.body.phone);
-  res.json(profile);
+  try {
+    const maxAccounts = req.auth?.isAdmin ? null : req.auth.license.maxWhatsAppAccounts;
+    const profile = manager.createProfile(req.body.name, req.body.phone, authLicenseId(req), maxAccounts);
+    return res.json(profile);
+  } catch (error) { return res.status(400).json({ error: error.message }); }
 });
 
 // Full detail for one profile (Accounts page "View" button): status,
 // phone, proxy, fingerprint, sent-today/total counts, last seen.
 app.get('/api/profiles/:id', (req, res) => {
-  const data = manager.profiles();
-  const profile = (data.profiles || []).find((p) => p.id === req.params.id);
+  const profile = ownedProfile(req, req.params.id);
   if (!profile) return res.status(404).json({ error: 'Profile not found' });
   const state = manager.getProfileState ? manager.getProfileState(req.params.id) : {};
   const logs = readJson('logs.json', []);
   const sentTotal = logs.filter((l) => l.type === 'send' && l.status === 'sent' && l.profileId === req.params.id).length;
-  res.json({ ...profile, ...state, sentToday: sentTodayCount(req.params.id), sentTotal, isActive: data.activeProfileId === req.params.id });
+  res.json({ ...profile, ...state, sentToday: sentTodayCount(req.params.id), sentTotal, isActive: manager.activeProfileIdForLicense(authLicenseId(req)) === req.params.id });
 });
 
 app.post('/api/active-profile', (req, res) => {
-  try { res.json(manager.setActiveProfile(req.body.id)); } catch (error) { res.status(400).json({ error: error.message }); }
+  try { res.json(manager.setActiveProfile(req.body.id, authLicenseId(req))); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.post('/api/profiles/:id/start', async (req, res) => {
-  try { res.json(await manager.startProfile(req.params.id)); } catch (error) { res.status(400).json({ error: error.message }); }
+  if (!ownedProfile(req, req.params.id)) return res.status(404).json({ error: 'Profile not found' });
+  try { return res.json(await manager.startProfile(req.params.id, { connectMode: 'qr' })); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.post('/api/profiles/:id/pairing-code', async (req, res) => {
-  try { res.json({ code: await manager.requestPairingCode(req.params.id, req.body.phone) }); } catch (error) { res.status(400).json({ error: error.message }); }
+  if (!ownedProfile(req, req.params.id)) return res.status(404).json({ error: 'Profile not found' });
+  try { return res.json({ code: await manager.requestPairingCode(req.params.id, req.body.phone) }); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.post('/api/profiles/:id/logout', async (req, res) => {
+  if (!ownedProfile(req, req.params.id)) return res.status(404).json({ error: 'Profile not found' });
   await manager.logoutProfile(req.params.id);
   res.json({ ok: true });
 });
 
 app.delete('/api/profiles/:id', async (req, res) => {
-  res.json(await manager.removeProfile(req.params.id));
+  if (!ownedProfile(req, req.params.id)) return res.status(404).json({ error: 'Profile not found' });
+  return res.json(await manager.removeProfile(req.params.id));
 });
 
 app.get('/api/groups', async (req, res) => {
@@ -479,6 +866,7 @@ app.post('/api/send', async (req, res) => {
     ])].map(normalizeSenderId).filter(Boolean);
     const { results, runId } = await runSend({
       profileId: activeProfileId(req),
+      licenseId: authLicenseId(req),
       message: req.body.message,
       groupIds: req.body.groupIds || [],
       numbers,
@@ -518,17 +906,17 @@ app.post('/api/communities/members', async (req, res) => {
 app.post('/api/upload-media', upload.single('file'), (req, res) => {
   try {
     if (!req.file) throw new Error('Choose an image or a file first');
-    res.json(saveMedia(req.file.buffer, req.file.originalname, req.file.mimetype));
+    res.json(saveMedia(req.file.buffer, req.file.originalname, req.file.mimetype, authLicenseId(req)));
   } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 // --- Opt-out list ---
-app.get('/api/optouts', (req, res) => { res.json({ optOuts: listOptOuts() }); });
+app.get('/api/optouts', (req, res) => { res.json({ optOuts: listOptOuts(authLicenseId(req)) }); });
 app.post('/api/optouts', (req, res) => {
-  try { res.json(addOptOut(req.body.value)); } catch (error) { res.status(400).json({ error: error.message }); }
+  try { res.json(addOptOut(req.body.value, authLicenseId(req))); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 app.delete('/api/optouts/:value', (req, res) => {
-  try { res.json(removeOptOut(decodeURIComponent(req.params.value))); } catch (error) { res.status(400).json({ error: error.message }); }
+  try { res.json(removeOptOut(decodeURIComponent(req.params.value), authLicenseId(req))); } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 // --- Live Delay Timer ---
@@ -537,14 +925,14 @@ app.delete('/api/optouts/:value', (req, res) => {
 // yet — never to a message already sending — and it is also saved to
 // Settings, so the next send keeps the new delay.
 app.get('/api/runs', (req, res) => {
-  res.json({ runs: [...liveRuns.values()].map(publicRun) });
+  res.json({ runs: [...liveRuns.values()].filter((run) => (run.licenseId || null) === authLicenseId(req)).map(publicRun) });
 });
 
 app.post('/api/runs/:id/delay', (req, res) => {
   const run = liveRuns.get(req.params.id);
-  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (!run || (run.licenseId || null) !== authLicenseId(req)) return res.status(404).json({ error: 'Send run not found' });
   if (run.status !== 'running') return res.status(400).json({ error: 'This send has already finished — change the delay in Settings for the next send' });
-  const base = run.delayOverride || getAntiBan(readJson('settings.json', {}));
+  const base = run.delayOverride || antiBanForLicense(run.licenseId || null);
   const merged = normalizeAntiBan({
     ...base,
     minDelaySec: req.body.minDelaySec !== undefined ? req.body.minDelaySec : base.minDelaySec,
@@ -553,9 +941,13 @@ app.post('/api/runs/:id/delay', (req, res) => {
   run.delayOverride = merged;
   run.minDelaySec = merged.minDelaySec;
   run.maxDelaySec = merged.maxDelaySec;
-  const settings = readJson('settings.json', {});
-  settings.antiBan = merged;
-  writeJson('settings.json', settings);
+  if (run.licenseId) {
+    licenseStore.saveLicenseSettings(run.licenseId, { antiBan: merged });
+  } else {
+    const settings = readJson('settings.json', {});
+    settings.antiBan = merged;
+    writeJson('settings.json', settings);
+  }
   res.json(publicRun(run));
 });
 
@@ -564,7 +956,7 @@ app.post('/api/runs/:id/delay', (req, res) => {
 // every wait, and returns the results gathered so far.
 app.post('/api/runs/:id/pause', (req, res) => {
   const run = liveRuns.get(req.params.id);
-  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (!run || (run.licenseId || null) !== authLicenseId(req)) return res.status(404).json({ error: 'Send run not found' });
   if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
   run.paused = true;
   run.nextAt = null;
@@ -573,14 +965,14 @@ app.post('/api/runs/:id/pause', (req, res) => {
 });
 app.post('/api/runs/:id/resume', (req, res) => {
   const run = liveRuns.get(req.params.id);
-  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (!run || (run.licenseId || null) !== authLicenseId(req)) return res.status(404).json({ error: 'Send run not found' });
   if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
   run.paused = false;
   res.json(publicRun(run));
 });
 app.post('/api/runs/:id/stop', (req, res) => {
   const run = liveRuns.get(req.params.id);
-  if (!run) return res.status(404).json({ error: 'Send run not found' });
+  if (!run || (run.licenseId || null) !== authLicenseId(req)) return res.status(404).json({ error: 'Send run not found' });
   if (run.status !== 'running') return res.status(400).json({ error: 'This send is not running' });
   run.stopRequested = true;
   run.paused = false;
@@ -610,10 +1002,13 @@ app.post('/api/group-add-jobs', async (req, res) => {
       numbers = [...new Set([...numbers, ...series.numbers])];
     }
     if (!numbers.length) throw new Error('Enter numbers to add, or enter a series');
+    const jobProfileId = activeProfileId(req);
+    if (!jobProfileId) throw new Error('Profile not found');
     const job = {
       id: `add-job-${Date.now()}`,
       enabled: true,
-      profileId: activeProfileId(req),
+      licenseId: authLicenseId(req),
+      profileId: jobProfileId,
       groupId,
       remaining: numbers.slice(0, 5000),
       total: numbers.slice(0, 5000).length,
@@ -635,7 +1030,7 @@ app.post('/api/group-add-jobs', async (req, res) => {
 
 app.post('/api/group-add-jobs/:id/stop', (req, res) => {
   const jobs = readJson('add-jobs.json', []);
-  const job = jobs.find((j) => j.id === req.params.id);
+  const job = jobs.find((j) => j.id === req.params.id && ((j.licenseId || null) === authLicenseId(req) || ownedProfile(req, j.profileId)));
   if (!job) return res.status(404).json({ error: 'Add job not found' });
   job.enabled = false;
   job.updatedAt = new Date().toISOString();
@@ -646,7 +1041,7 @@ app.post('/api/group-add-jobs/:id/stop', (req, res) => {
 
 app.post('/api/group-add-jobs/:id/start', (req, res) => {
   const jobs = readJson('add-jobs.json', []);
-  const job = jobs.find((j) => j.id === req.params.id);
+  const job = jobs.find((j) => j.id === req.params.id && ((j.licenseId || null) === authLicenseId(req) || ownedProfile(req, j.profileId)));
   if (!job) return res.status(404).json({ error: 'Add job not found' });
   job.enabled = true;
   job.updatedAt = new Date().toISOString();
@@ -657,13 +1052,16 @@ app.post('/api/group-add-jobs/:id/start', (req, res) => {
 
 app.post('/api/schedules', (req, res) => {
   const schedules = readJson('schedules.json', []);
+  const scheduleProfileId = activeProfileId(req);
+  if (!scheduleProfileId) return res.status(400).json({ error: 'Profile not found' });
   const schedule = {
     id: `schedule-${Date.now()}`,
+    licenseId: authLicenseId(req),
     enabled: true,
     startAt: req.body.startAt || null,
     intervalMinutes: Number(req.body.intervalMinutes),
     payload: {
-      profileId: activeProfileId(req),
+      profileId: scheduleProfileId,
       message: req.body.message,
       groupIds: req.body.groupIds || [],
       numbers: [...new Set([...(req.body.numbers || []), ...extractPhonesFromText(req.body.numbersText || '')])],
@@ -694,7 +1092,7 @@ app.post('/api/schedules', (req, res) => {
 
 app.post('/api/schedules/:id/stop', (req, res) => {
   const schedules = readJson('schedules.json', []);
-  const schedule = schedules.find((s) => s.id === req.params.id);
+  const schedule = schedules.find((s) => s.id === req.params.id && ((s.licenseId || null) === authLicenseId(req) || ownedProfile(req, s.payload?.profileId)));
   if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
   schedule.enabled = false;
   schedule.updatedAt = new Date().toISOString();
@@ -705,7 +1103,7 @@ app.post('/api/schedules/:id/stop', (req, res) => {
 
 app.post('/api/schedules/:id/start', (req, res) => {
   const schedules = readJson('schedules.json', []);
-  const schedule = schedules.find((s) => s.id === req.params.id);
+  const schedule = schedules.find((s) => s.id === req.params.id && ((s.licenseId || null) === authLicenseId(req) || ownedProfile(req, s.payload?.profileId)));
   if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
   schedule.enabled = true;
   schedule.updatedAt = new Date().toISOString();
@@ -715,10 +1113,12 @@ app.post('/api/schedules/:id/start', (req, res) => {
 });
 
 app.delete('/api/schedules/:id', (req, res) => {
+  const schedules = readJson('schedules.json', []);
+  const schedule = schedules.find((s) => s.id === req.params.id && ((s.licenseId || null) === authLicenseId(req) || ownedProfile(req, s.payload?.profileId)));
+  if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
   stopSchedule(req.params.id);
-  const schedules = readJson('schedules.json', []).filter((s) => s.id !== req.params.id);
-  writeJson('schedules.json', schedules);
-  res.json({ ok: true });
+  writeJson('schedules.json', schedules.filter((s) => s.id !== req.params.id));
+  return res.json({ ok: true });
 });
 
 const port = process.env.PORT || 3000;
@@ -728,7 +1128,7 @@ if (require.main === module) {
   // manager auto-reconnects transient drops with backoff. A forced
   // logout / auth failure is never faked as connected — it surfaces as
   // "relink needed" (QR / pairing code) in /api/state.
-  manager.autoStartSavedProfiles().catch(() => {});
+  manager.autoStartSavedProfiles({ shouldStartProfile: (profile) => !profile.licenseId || licenseStore.isLicenseActive(profile.licenseId) }).catch(() => {});
   manager.startKeepalive();
   for (const schedule of readJson('schedules.json', [])) {
     if (schedule.enabled !== false) startSchedule(schedule);
@@ -736,6 +1136,14 @@ if (require.main === module) {
   for (const job of readJson('add-jobs.json', [])) {
     if (job.enabled) startAddJob(job);
   }
+  setInterval(() => {
+    const inactiveLicenseIds = new Set((manager.profiles().profiles || [])
+      .map((profile) => profile.licenseId)
+      .filter((licenseId) => licenseId && !licenseStore.isLicenseActive(licenseId)));
+    for (const licenseId of inactiveLicenseIds) {
+      stopLicenseWork(licenseId, 'License key is expired, revoked or deleted').catch(() => {});
+    }
+  }, 60 * 1000).unref?.();
   app.listen(port, '0.0.0.0', () => console.log(`WhatsApp Agent Sender running on port ${port}`));
 }
 

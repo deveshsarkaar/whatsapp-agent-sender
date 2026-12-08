@@ -13,8 +13,9 @@ through connecting WhatsApp, sending, Chat IDs, group adds, status and logs —
 everything over HTTP, with no human help. The spec is the authoritative
 reference for request/response shapes.
 
-Honest limits, always: there is **no auth** on any endpoint (the site is
-public); this is **WhatsApp Web automation, not the official API**, so
+Honest limits, always: when `ADMIN_PASSWORD` is set or any license exists,
+API routes require admin/license auth; this is **WhatsApp Web automation, not
+the official API**, so
 ban/logout risk is real and nothing here makes a ban impossible; anti-ban
 defaults are deliberately slow (8–25s between messages, 5–15 min break every
 10 messages). Only message people who agreed to be contacted. Never treat a
@@ -42,8 +43,9 @@ Chat ID's digits as a phone number.
   never returned in API responses).
 - `src/fingerprints.js` — stable per-profile browser fingerprint.
 - `src/commandParser.js` — natural-language (Hinglish/English) command parsing.
+- `src/licenses.js` — hashed license keys/sessions, validity + WhatsApp account limits, revoke/delete/regenerate logout.
 - `src/store.js` — JSON file store under `data/`.
-- `public/` — the web UI (`index.html`, `app.js`, `style.css`).
+- `public/` — sender UI (`index.html`, `app.js`, `style.css`) and admin panel (`admin.html`, served on `admin.*` host).
 - `docs/openapi.json` — OpenAPI 3.0 spec for the whole API. Keep it in sync
   with `server.js` when routes change; `tests/openapi.test.js` checks that
   every route in `server.js` is listed in the spec.
@@ -59,7 +61,7 @@ npm start        # port 3000 (or $PORT), binds 0.0.0.0
 ```
 
 State lives in `data/` (gitignored): settings, logs, schedules, add-jobs,
-templates, saved lists, auto-replies, opt-outs, media, fingerprints and the
+templates, saved lists, auto-replies, opt-outs, media, fingerprints, licenses and the
 WhatsApp sessions under `data/wwebjs_auth/`. Never commit `data/`.
 
 ## Tests
@@ -90,14 +92,16 @@ profile and a dry run first.
   Dockerfile `/opt/whatsapp-agent-sender.Dockerfile` on the VPS — the repo
   itself has **no Dockerfile**. Container `whatsapp-agent-sender`, volume
   `/opt/whatsapp-agent-sender-data:/app/data`, network `shp_web`, restart
-  `unless-stopped`, Traefik labels for `whatsapp.softwarehub.tech` (websecure,
-  TLS, letsencrypt, service port 3000). No basic-auth labels — the site is
-  public. Keep the previous image as fallback; do not delete it.
-- **Stale Chromium SingletonLock (recurring):** after a container stop, a
-  stale `SingletonLock` can remain in the persisted `wwebjs_auth` session and
-  the new container fails with "profile appears to be in use by another
-  Chromium process". Fix: delete **only** the stale lock file(s), verify none
-  remain, leave all session data untouched, then restart the container.
+  `unless-stopped`, Traefik labels for `whatsapp.softwarehub.tech` and
+  `admin.whatsapp.softwarehub.tech` (websecure, TLS, letsencrypt, service
+  port 3000), with `ADMIN_PASSWORD` set in the container environment. No
+  basic-auth labels; app-level admin/license auth protects the API. Keep the previous image as fallback; do not delete it.
+- **Stale Chromium SingletonLock:** after a container stop, a stale
+  `SingletonLock` can remain in the persisted `wwebjs_auth` session. The app
+  now clears a provably stale lock automatically before launching a profile
+  (old hostname/container or dead/non-Chromium pid), preserving all session
+  data. It does not remove a lock held by a live Chromium using the same
+  session directory; that profile retries with backoff instead.
 - Never log out the connected WhatsApp account, enter a phone number or
   pairing code, or send a WhatsApp message during a deploy. Never change
   settings you were not asked to change.

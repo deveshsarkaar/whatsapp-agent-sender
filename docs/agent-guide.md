@@ -18,10 +18,12 @@ and the API under `/api/*`.
 **Read the honest notes before you send anything** (they are also at the top of
 the OpenAPI spec):
 
-- **No authentication.** There is currently no login, API key or token on any
-  endpoint. Anyone who can reach the server URL can call every endpoint,
-  including sending messages and deleting profiles. Do not expose the server
-  publicly unless auth is added first.
+- **License key authentication.** When `ADMIN_PASSWORD` is set or any license
+  exists, API routes require an admin session cookie, a license session cookie
+  from `POST /api/license/login`, or an `X-License-Key` header. Admin key
+  management is on the admin subdomain. A license limits WhatsApp
+  accounts/profiles, not login devices. Deleting, revoking or regenerating a
+  key logs out every session using that key.
 - **WhatsApp Web automation, not the official API.** This drives WhatsApp Web
   through a headless Chromium browser, which is against WhatsApp's terms of
   service. Accounts can be force-logged-out, restricted or banned — especially
@@ -112,8 +114,11 @@ Other profile calls: `GET /api/profiles/<id>` (detail + sent counts),
 `POST /api/profiles/<id>/proxy` (`{ "proxyId": "<id>" | "none" | null }` —
 assigns a residential proxy; takes effect on next connect/reconnect).
 
-On server restart, previously-linked profiles auto-start and transient drops
-auto-reconnect with backoff. A forced logout / auth failure is never faked as
+On server restart, previously-linked profiles auto-start one at a time and
+transient drops auto-reconnect with backoff in the same QR or pairing-code
+mode. Duplicate starts for one profile are serialized, and a stale Chromium
+lock left by an old container/process is cleared automatically before launch
+(session data is preserved). A forced logout / auth failure is never faked as
 connected — it surfaces as `needsRelink: true`.
 
 ## 4. Send a message
@@ -344,7 +349,7 @@ Errors are HTTP 400 (or 404 when an id is not found) with
 
 ## 10. Key limits (do not work around these)
 
-- **No auth.** See the top of this guide.
+- **License auth.** See the top of this guide. Send `X-License-Key: <key>` for API access, or login first for a session cookie.
 - **WhatsApp Web automation.** Ban/logout risk is real; anti-ban only lowers
   it. Never claim a send is ban-proof.
 - **Slow by design.** 8–25s between messages, 5–15 min break every 10
@@ -383,7 +388,8 @@ Dockerfile `/opt/whatsapp-agent-sender.Dockerfile` on the VPS (the repo itself
 has no Dockerfile). The container is named `whatsapp-agent-sender`, volume
 `/opt/whatsapp-agent-sender-data:/app/data`, network `shp_web`, Traefik labels
 for `whatsapp.softwarehub.tech`. Keep the previous image as fallback when
-recreating the container. A known recurring issue: after a container stop, a
-stale Chromium `SingletonLock` can remain in the persisted session data — the
-fix is to delete only the stale lock file(s) and restart the container, never
-the session data. See `AGENTS.md` at the repo root for the full notes.
+recreating the container. After a container stop, a stale Chromium
+`SingletonLock` can remain in the persisted session data; the app now clears
+a provably stale lock automatically before launching a profile and preserves
+all session data. A lock held by a live Chromium for the same session is not
+removed. See `AGENTS.md` at the repo root for the full notes.

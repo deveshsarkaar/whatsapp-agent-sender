@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { WhatsAppManager, reconnectDelayMs, isTransientDisconnectReason, MAX_RECONNECT_ATTEMPTS } = require('../src/whatsappManager');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { WhatsAppManager, reconnectDelayMs, isTransientDisconnectReason, clearStaleChromiumLocks, MAX_RECONNECT_ATTEMPTS } = require('../src/whatsappManager');
 
 test('reconnect backoff is 10s, 30s, 60s, then capped at 5 minutes', () => {
   assert.equal(reconnectDelayMs(1), 10_000);
@@ -96,7 +99,15 @@ test('keepalive marks a connected client seen and reconnects a dead one', async 
   assert.equal(starts, 0);
 
   // getState now times out (never resolves) on a supposedly-ready client.
+  // One missed probe must not flap a healthy connection; the second does.
+  manager.keepaliveTimeoutMs = 10;
+  manager.destroyTimeoutMs = 10;
   manager.clients.set('p1', { getState: () => new Promise(() => {}), destroy: async () => {} });
+  await manager.checkKeepaliveOnce();
+  assert.equal(manager.getProfileState('p1').status, 'ready');
+  assert.equal(manager.getProfileState('p1').keepaliveFailures, 1);
+  assert.equal(manager.reconnectTimers.has('p1'), false);
+
   await manager.checkKeepaliveOnce();
   assert.equal(manager.getProfileState('p1').status, 'disconnected');
   assert.equal(manager.getProfileState('p1').reconnectAttempts, 1);
@@ -189,4 +200,145 @@ test('ensureReady promotes authenticated client after chats load', async () => {
   assert.equal(client, fakeClient);
   assert.equal(manager.getProfileState('p1').status, 'ready');
   assert.deepEqual(groups, [{ id: '123@g.us', name: 'Test Group', participants: null, type: 'group', parentGroupId: null, communityId: null, isCommunityAnnouncement: false, isCommunityGroup: false }]);
+});
+
+test('clearStaleChromiumLocks removes an old-container lock but preserves session data', () => {
+  const sessionDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-session-'));
+  try {
+    fs.writeFileSync(path.join(sessionDir, 'session-data.txt'), 'keep me');
+    fs.symlinkSync('old-container-12345', path.join(sessionDir, 'SingletonLock'));
+    fs.symlinkSync('cookie-target', path.join(sessionDir, 'SingletonCookie'));
+    fs.writeFileSync(path.join(sessionDir, 'SingletonSocket'), '');
+
+    const result = clearStaleChromiumLocks(sessionDir, { hostname: 'new-container' });
+
+    assert.equal(result.active, false);
+    assert.deepEqual(result.removed.sort(), ['SingletonCookie', 'SingletonLock', 'SingletonSocket']);
+    assert.equal(fs.readFileSync(path.join(sessionDir, 'session-data.txt'), 'utf8'), 'keep me');
+    assert.equal(fs.existsSync(path.join(sessionDir, 'SingletonLock')), false);
+  } finally {
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+  }
+});
+
+test('clearStaleChromiumLocks keeps a live Chromium lock for the same session', () => {
+  const sessionDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-session-'));
+  try {
+    fs.symlinkSync('this-host-4242', path.join(sessionDir, 'SingletonLock'));
+
+    const active = clearStaleChromiumLocks(sessionDir, {
+      hostname: 'this-host',
+      processCmdline: () => `/usr/bin/chromium --user-data-dir=${sessionDir}`
+    });
+    assert.equal(active.active, true);
+    assert.deepEqual(active.removed, []);
+    assert.equal(fs.lstatSync(path.join(sessionDir, 'SingletonLock')).isSymbolicLink(), true);
+
+    const dead = clearStaleChromiumLocks(sessionDir, {
+      hostname: 'this-host',
+      processCmdline: () => null
+    });
+    assert.equal(dead.active, false);
+    assert.deepEqual(dead.removed, ['SingletonLock']);
+  } finally {
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+  }
+});
+
+test('startProfile serializes duplicate starts for one profile', async () => {
+  const manager = new WhatsAppManager();
+  let active = 0;
+  let maxActive = 0;
+  let calls = 0;
+  manager.startProfileOnce = async () => {
+    calls += 1;
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    active -= 1;
+    return manager.getProfileState('p1');
+  };
+
+  await Promise.all([manager.startProfile('p1'), manager.startProfile('p1')]);
+
+  assert.equal(calls, 2);
+  assert.equal(maxActive, 1);
+});
+
+test('a stale client disconnect cannot disconnect its replacement', () => {
+  const manager = new WhatsAppManager();
+  const oldClient = {};
+  const newClient = {};
+  manager.clients.set('p1', newClient);
+  manager.state.set('p1', { status: 'ready', socketState: 'CONNECTED', connected: true, reconnectAttempts: 0, needsRelink: false });
+
+  const handled = manager.handleDisconnect('p1', 'CONNECTION_LOST', oldClient);
+
+  assert.equal(handled, false);
+  assert.equal(manager.clients.get('p1'), newClient);
+  assert.equal(manager.getProfileState('p1').status, 'ready');
+  assert.equal(manager.reconnectTimers.has('p1'), false);
+});
+
+test('scheduled reconnect preserves a pending pairing-code connect', async () => {
+  const manager = new WhatsAppManager();
+  let seenOptions = null;
+  manager.startProfile = async (id, options) => { seenOptions = options; };
+  manager.state.set('p1', {
+    status: 'error',
+    reconnectAttempts: 0,
+    needsRelink: false,
+    connectMode: 'pairing',
+    pairPhoneNumber: '919999999999'
+  });
+
+  assert.equal(manager.scheduleReconnect('p1', 10), true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert.equal(seenOptions.rotateProxy, true);
+  assert.equal(seenOptions.connectMode, 'pairing');
+  assert.equal(seenOptions.pairPhoneNumber, '919999999999');
+});
+
+test('autoStartSavedProfiles starts saved profiles one at a time', async () => {
+  const manager = new WhatsAppManager();
+  manager.autoStartPollMs = 5;
+  manager.profiles = () => ({ activeProfileId: 'p1', profiles: [{ id: 'p1' }, { id: 'p2' }] });
+  manager.hasSavedSession = () => true;
+  const events = [];
+  manager.startProfile = async (id) => {
+    events.push(`start:${id}`);
+    manager.setProfileState(id, { status: 'starting' });
+    setTimeout(() => {
+      events.push(`ready:${id}`);
+      manager.setProfileState(id, { status: 'ready', socketState: 'CONNECTED' });
+    }, 20);
+    return manager.getProfileState(id);
+  };
+
+  const started = await manager.autoStartSavedProfiles({ settleTimeoutMs: 1000 });
+
+  assert.deepEqual(started, ['p1', 'p2']);
+  assert.deepEqual(events, ['start:p1', 'ready:p1', 'start:p2', 'ready:p2']);
+});
+
+test('destroyClient kills a wedged Chromium instead of blocking reconnect', async () => {
+  const manager = new WhatsAppManager();
+  manager.destroyTimeoutMs = 10;
+  manager.destroyKillWaitMs = 10;
+  let killedWith = null;
+  const browserProcess = {
+    killed: false,
+    kill(signal) { killedWith = signal; this.killed = true; }
+  };
+  manager.clients.set('p1', {
+    destroy: () => new Promise(() => {}),
+    pupBrowser: { process: () => browserProcess }
+  });
+
+  await manager.destroyClient('p1');
+
+  assert.equal(killedWith, 'SIGKILL');
+  assert.equal(manager.clients.has('p1'), false);
+  assert.equal(manager.destroyPromises.has('p1'), false);
 });

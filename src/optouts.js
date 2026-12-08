@@ -20,27 +20,43 @@ function normalizeOptOut(value) {
   return null;
 }
 
-function listOptOuts() {
+function readEntries() {
   const list = readJson('optouts.json', []);
-  return Array.isArray(list) ? list.filter((v) => typeof v === 'string') : [];
+  if (!Array.isArray(list)) return [];
+  // Backward compatible: old entries are plain strings (owner list).
+  return list.map((entry) => typeof entry === 'string'
+    ? { value: entry, licenseId: null }
+    : { value: entry?.value, licenseId: entry?.licenseId || null })
+    .filter((entry) => entry.value);
 }
 
-function addOptOut(value) {
-  const normalized = normalizeOptOut(value);
-  if (!normalized) throw new Error('Enter a phone number or a Chat ID (…@lid)');
-  const list = listOptOuts();
-  if (list.includes(normalized)) return { added: false, value: normalized, count: list.length };
-  list.push(normalized);
-  writeJson('optouts.json', list);
-  return { added: true, value: normalized, count: list.length };
+function listOptOuts(licenseId = null) {
+  return readEntries()
+    .filter((entry) => (entry.licenseId || null) === (licenseId || null))
+    .map((entry) => entry.value);
 }
 
-function removeOptOut(value) {
+function addOptOut(value, licenseId = null) {
   const normalized = normalizeOptOut(value);
   if (!normalized) throw new Error('Enter a phone number or a Chat ID (…@lid)');
-  const list = listOptOuts().filter((v) => v !== normalized);
-  writeJson('optouts.json', list);
-  return { removed: true, value: normalized, count: list.length };
+  const entries = readEntries();
+  const own = entries.filter((entry) => (entry.licenseId || null) === (licenseId || null));
+  if (own.some((entry) => entry.value === normalized)) {
+    return { added: false, value: normalized, count: own.length };
+  }
+  entries.push({ value: normalized, licenseId: licenseId || null });
+  writeJson('optouts.json', entries);
+  return { added: true, value: normalized, count: own.length + 1 };
+}
+
+function removeOptOut(value, licenseId = null) {
+  const normalized = normalizeOptOut(value);
+  if (!normalized) throw new Error('Enter a phone number or a Chat ID (…@lid)');
+  const entries = readEntries().filter((entry) => !(
+    entry.value === normalized && (entry.licenseId || null) === (licenseId || null)
+  ));
+  writeJson('optouts.json', entries);
+  return { removed: true, value: normalized, count: listOptOuts(licenseId).length };
 }
 
 function isOptedOutValue(value, list) {

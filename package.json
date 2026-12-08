@@ -13,7 +13,7 @@
   "main": "server.js",
   "name": "whatsapp-agent-sender",
   "scripts": {
-    "check": "node --check server.js && node --check src/phone.js && node --check src/commandParser.js && node --check src/store.js && node --check src/whatsappManager.js && node --check src/sender.js && node --check src/groupTools.js && node --check src/proxies.js && node --check src/fingerprints.js && node --check src/antiBan.js && node --check src/variants.js && node --check src/media.js && node --check src/optouts.js",
+    "check": "node --check server.js && node --check src/phone.js && node --check src/commandParser.js && node --check src/store.js && node --check src/whatsappManager.js && node --check src/sender.js && node --check src/groupTools.js && node --check src/proxies.js && node --check src/fingerprints.js && node --check src/antiBan.js && node --check src/variants.js && node --check src/media.js && node --check src/optouts.js && node --check src/licenses.js",
     "start": "node server.js",
     "test": "node --test tests/*.test.js"
   },

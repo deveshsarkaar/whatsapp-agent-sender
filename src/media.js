@@ -19,7 +19,7 @@ function mediaTypeFor(mimetype) {
   return 'document';
 }
 
-function saveMedia(buffer, filename, mimetype) {
+function saveMedia(buffer, filename, mimetype, licenseId = null) {
   if (!buffer || !buffer.length) throw new Error('File is empty');
   if (buffer.length > MAX_MEDIA_BYTES) throw new Error('File is larger than 16 MB');
   fs.mkdirSync(MEDIA_DIR, { recursive: true });
@@ -35,6 +35,7 @@ function saveMedia(buffer, filename, mimetype) {
     mimetype: String(mimetype || 'application/octet-stream'),
     type: mediaTypeFor(mimetype),
     size: buffer.length,
+    licenseId: licenseId || null,
     createdAt: new Date().toISOString()
   };
   index.push(entry);
@@ -42,8 +43,8 @@ function saveMedia(buffer, filename, mimetype) {
   return entry;
 }
 
-function loadMedia(mediaId) {
-  const entry = readJson('media.json', []).find((m) => m.mediaId === mediaId);
+function loadMedia(mediaId, licenseId = null) {
+  const entry = readJson('media.json', []).find((m) => m.mediaId === mediaId && (m.licenseId || null) === (licenseId || null));
   if (!entry) return null;
   const file = path.join(MEDIA_DIR, entry.storedName);
   if (!fs.existsSync(file)) return null;
@@ -52,8 +53,8 @@ function loadMedia(mediaId) {
 
 // Build the whatsapp-web.js MessageMedia for a stored upload, or null
 // when the media id is unknown / the file is gone.
-function mediaToMessageMedia(mediaId) {
-  const media = loadMedia(mediaId);
+function mediaToMessageMedia(mediaId, licenseId = null) {
+  const media = loadMedia(mediaId, licenseId);
   if (!media) return null;
   const { MessageMedia } = require('whatsapp-web.js');
   return MessageMedia.fromFilePath(media.path);

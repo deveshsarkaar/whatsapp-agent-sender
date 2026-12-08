@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Sender Admin — License Keys</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f3f4fb;color:#111827}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px} .hero{background:linear-gradient(120deg,#191d6b,#6d28e8);color:#fff;border-radius:22px;padding:26px;margin-bottom:18px}
+  .hero h1{margin:0 0 8px;font-size:30px}.hero p{margin:0;opacity:.9;line-height:1.5}.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(15,27,61,.08);margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:560px){.grid{grid-template-columns:1fr}.wrap{padding:14px}}
+  label{display:block;font-weight:700;font-size:13px;margin-bottom:6px}input,select{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;background:#fff}
+  button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;background:#6d28e8;color:#fff}button.secondary{background:#ede9fe;color:#5b21b6}button.danger{background:#fee2e2;color:#b91c1c}button.dark{background:#111827}button:disabled{opacity:.55;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:#6b7280;line-height:1.5}.keybox{display:none;background:#ecfdf5;border:1px solid #86efac;border-radius:14px;padding:16px;margin-top:16px}.keybox code{font-size:20px;font-weight:900;letter-spacing:.5px;word-break:break-all}
+  table{width:100%;border-collapse:collapse;min-width:980px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{font-size:12px;text-transform:uppercase;color:#6b7280}.tablewrap{overflow:auto}
+  .pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}.pill.grey{background:#e5e7eb;color:#374151}
+  .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:8px 10px;font-size:12px}.hidden{display:none!important}.error{color:#b91c1c;font-weight:700}.success{color:#166534;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <h1>WhatsApp Sender Admin</h1>
+    <p>License key generate karo: validity set karo (1 month / 3 month / custom days) aur kitne WhatsApp account add ho sakte hain wo limit set karo. Login kitne bhi device/browser se ho sakta hai; limit sirf WhatsApp accounts par lagegi.</p>
+  </section>
+
+  <section id="loginCard" class="card hidden">
+    <h2>Admin Login</h2>
+    <p class="muted">Admin password server par <b>ADMIN_PASSWORD</b> environment variable se set hota hai. Password chat me mat bhejo.</p>
+    <div class="grid" style="grid-template-columns:minmax(0,420px) auto;align-items:end">
+      <div><label for="adminPassword">Admin Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password"></div>
+      <button id="loginBtn">Login</button>
+    </div>
+    <p id="loginMsg"></p>
+  </section>
+
+  <main id="panel" class="hidden">
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Generate License Key</h2><button id="logoutBtn" class="secondary">Admin Logout</button></div>
+      <p class="muted">Key ek hi baar dikhegi. Generate karke customer ko de do. Server par key plain text me save nahi hoti.</p>
+      <div class="grid">
+        <div><label for="label">Customer / Label</label><input id="label" placeholder="e.g. Rahul Traders"></div>
+        <div><label for="validity">Validity</label>
+          <select id="validity">
+            <option value="30">1 Month (30 days)</option>
+            <option value="90">3 Months (90 days)</option>
+            <option value="180">6 Months (180 days)</option>
+            <option value="365">1 Year (365 days)</option>
+            <option value="custom">Custom days</option>
+          </select>
+        </div>
+        <div id="customDaysWrap" class="hidden"><label for="customDays">Custom Days</label><input id="customDays" type="number" min="1" max="3650" value="30"></div>
+        <div><label for="maxAccounts">WhatsApp Account Limit</label><input id="maxAccounts" type="number" min="1" max="100" value="2"></div>
+        <div><label for="startsOnFirstUse">Validity Start</label>
+          <select id="startsOnFirstUse">
+            <option value="true">First login se start</option>
+            <option value="false">Aaj se start</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:16px"><button id="generateBtn">Generate Key</button><span id="generateMsg"></span></div>
+      <div id="keyBox" class="keybox">
+        <div class="muted">Generated key — copy karke customer ko de do:</div>
+        <p><code id="generatedKey"></code></p>
+        <button id="copyKeyBtn" class="dark">Copy Key</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">All License Keys</h2><button id="refreshBtn" class="secondary">Refresh</button></div>
+      <p class="muted">Key delete/revoke/change karte hi us key se login hue saare browser/device logout ho jayenge. Purani key dobara daalne par kaam nahi karegi.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Customer</th><th>Key</th><th>Status</th><th>Validity / Expiry</th><th>WhatsApp Accounts</th><th>Login Sessions</th><th>Actions</th></tr></thead>
+          <tbody id="licenseRows"></tbody>
+        </table>
+      </div>
+      <p id="listMsg"></p>
+    </section>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function fmtDate(value) { return value ? new Date(value).toLocaleString('en-IN') : '—'; }
+function statusPill(status) {
+  const cls = status === 'active' ? '' : status === 'not_activated' ? 'warn' : 'bad';
+  const label = { active:'Active', not_activated:'Not activated', expired:'Expired', revoked:'Revoked' }[status] || status;
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+async function checkLogin() {
+  try {
+    await api('/api/admin/me');
+    $('loginCard').classList.add('hidden');
+    $('panel').classList.remove('hidden');
+    await loadLicenses();
+  } catch (error) {
+    $('panel').classList.add('hidden');
+    $('loginCard').classList.remove('hidden');
+    if (/not set/i.test(error.message)) $('loginMsg').innerHTML = `<span class="error">${error.message}</span>`;
+  }
+}
+async function loadLicenses() {
+  const { licenses } = await api('/api/admin/licenses');
+  $('licenseRows').innerHTML = licenses.length ? licenses.map((license) => `
+    <tr>
+      <td><b>${escapeHtml(license.label || '—')}</b><br><span class="muted">Created: ${fmtDate(license.createdAt)}</span></td>
+      <td><code>${license.keyPrefix}-••••-••••-••••-${license.keyLast4}</code></td>
+      <td>${statusPill(license.status)}</td>
+      <td>${license.validityDays} days<br><span class="muted">${license.expiresAt ? 'Expiry: ' + fmtDate(license.expiresAt) : 'First login se start hogi'}</span></td>
+      <td><b>${license.usedWhatsAppAccounts} / ${license.maxWhatsAppAccounts}</b></td>
+      <td>${license.activeLoginSessions}</td>
+      <td><div class="actions">
+        <button class="secondary" onclick="changeKey('${license.id}')">Change Key</button>
+        <button class="secondary" onclick="extendKey('${license.id}')">+30 Days</button>
+        <button class="secondary" onclick="editLimit('${license.id}', ${license.maxWhatsAppAccounts})">Edit Limit</button>
+        ${license.status === 'revoked'
+          ? `<button onclick="reactivateKey('${license.id}')">Reactivate</button>`
+          : `<button class="danger" onclick="revokeKey('${license.id}')">Revoke</button>`}
+        <button class="danger" onclick="deleteKey('${license.id}')">Delete</button>
+      </div></td>
+    </tr>`).join('') : '<tr><td colspan="7" class="muted">Abhi koi key generate nahi hui hai.</td></tr>';
+}
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showGeneratedKey(key) {
+  $('generatedKey').textContent = key;
+  $('keyBox').style.display = 'block';
+}
+$('validity').addEventListener('change', () => $('customDaysWrap').classList.toggle('hidden', $('validity').value !== 'custom'));
+$('loginBtn').addEventListener('click', async () => {
+  try {
+    await api('/api/admin/login', { method:'POST', body: JSON.stringify({ password: $('adminPassword').value }) });
+    $('adminPassword').value = '';
+    await checkLogin();
+  } catch (error) { $('loginMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`; }
+});
+$('adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').addEventListener('click', async () => { await api('/api/admin/logout', { method:'POST', body:'{}' }); await checkLogin(); });
+$('refreshBtn').addEventListener('click', loadLicenses);
+$('generateBtn').addEventListener('click', async () => {
+  try {
+    const validityDays = $('validity').value === 'custom' ? Number($('customDays').value) : Number($('validity').value);
+    const result = await api('/api/admin/licenses', { method:'POST', body: JSON.stringify({
+      label: $('label').value.trim(),
+      validityDays,
+      maxWhatsAppAccounts: Number($('maxAccounts').value),
+      startsOnFirstUse: $('startsOnFirstUse').value === 'true'
+    })});
+    showGeneratedKey(result.key);
+    $('generateMsg').innerHTML = '<span class="success">Key generate ho gayi.</span>';
+    await loadLicenses();
+  } catch (error) { $('generateMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`; }
+});
+$('copyKeyBtn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('generatedKey').textContent);
+  $('generateMsg').innerHTML = '<span class="success">Key copy ho gayi.</span>';
+});
+async function changeKey(id) {
+  if (!confirm('Key change karte hi purani key band ho jayegi aur saare login logout ho jayenge. Continue?')) return;
+  const result = await api(`/api/admin/licenses/${id}/regenerate`, { method:'POST', body:'{}' });
+  showGeneratedKey(result.key);
+  await loadLicenses();
+}
+async function revokeKey(id) {
+  if (!confirm('Key revoke karte hi saare login logout ho jayenge. Continue?')) return;
+  await api(`/api/admin/licenses/${id}/revoke`, { method:'POST', body:'{}' });
+  await loadLicenses();
+}
+async function reactivateKey(id) { await api(`/api/admin/licenses/${id}/reactivate`, { method:'POST', body:'{}' }); await loadLicenses(); }
+async function deleteKey(id) {
+  if (!confirm('Key delete karte hi purani key kabhi kaam nahi karegi aur saare login logout ho jayenge. Continue?')) return;
+  await api(`/api/admin/licenses/${id}`, { method:'DELETE' });
+  await loadLicenses();
+}
+async function extendKey(id) { await api(`/api/admin/licenses/${id}/extend`, { method:'POST', body: JSON.stringify({ days:30 }) }); await loadLicenses(); }
+async function editLimit(id, current) {
+  const value = prompt('WhatsApp account limit kitni rakhein?', current);
+  if (value === null) return;
+  await api(`/api/admin/licenses/${id}/update`, { method:'POST', body: JSON.stringify({ maxWhatsAppAccounts:Number(value) }) });
+  await loadLicenses();
+}
+checkLogin();
+</script>
+</body>
+</html>
