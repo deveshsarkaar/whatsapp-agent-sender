@@ -5,92 +5,210 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WhatsApp Sender Admin — License Keys</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f3f4fb;color:#111827}
-  .wrap{max-width:1180px;margin:0 auto;padding:24px} .hero{background:linear-gradient(120deg,#191d6b,#6d28e8);color:#fff;border-radius:22px;padding:26px;margin-bottom:18px}
-  .hero h1{margin:0 0 8px;font-size:30px}.hero p{margin:0;opacity:.9;line-height:1.5}.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(15,27,61,.08);margin-bottom:18px}
-  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:560px){.grid{grid-template-columns:1fr}.wrap{padding:14px}}
-  label{display:block;font-weight:700;font-size:13px;margin-bottom:6px}input,select{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;background:#fff}
-  button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;background:#6d28e8;color:#fff}button.secondary{background:#ede9fe;color:#5b21b6}button.danger{background:#fee2e2;color:#b91c1c}button.dark{background:#111827}button:disabled{opacity:.55;cursor:not-allowed}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:#6b7280;line-height:1.5}.keybox{display:none;background:#ecfdf5;border:1px solid #86efac;border-radius:14px;padding:16px;margin-top:16px}.keybox code{font-size:20px;font-weight:900;letter-spacing:.5px;word-break:break-all}
-  table{width:100%;border-collapse:collapse;min-width:980px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{font-size:12px;text-transform:uppercase;color:#6b7280}.tablewrap{overflow:auto}
-  .pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}.pill.grey{background:#e5e7eb;color:#374151}
-  .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:8px 10px;font-size:12px}.hidden{display:none!important}.error{color:#b91c1c;font-weight:700}.success{color:#166534;font-weight:700}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f5fb;color:#111827;padding-bottom:104px}
+  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #e5e7eb}
+  .icon-btn{width:42px;height:42px;border:0;background:transparent;font-size:26px;cursor:pointer;color:#111827}
+  .logo{width:52px;height:52px;border-radius:15px;background:linear-gradient(145deg,#7c3aed,#4f2ee8);display:grid;place-items:center;color:#fff;font-size:28px;box-shadow:0 10px 24px rgba(109,40,232,.28)}
+  .brand{flex:1;min-width:0}.brand h1{font-size:21px;margin:0;white-space:nowrap}.brand p{margin:3px 0 0;color:#6b7280;font-size:14px}
+  .admin-badge{display:inline-block;vertical-align:middle;background:#ff6a00;color:#fff;border-radius:7px;padding:3px 7px;font-size:12px;margin-left:5px}
+  .round-btn{position:relative;width:46px;height:46px;border-radius:50%;border:0;background:#111827;color:#fff;font-size:21px;cursor:pointer}
+  .bell{background:transparent;color:#111827}.dot{position:absolute;right:7px;top:6px;width:10px;height:10px;border-radius:50%;background:#ff6a00;border:2px solid #fff}
+  .wrap{max-width:1120px;margin:0 auto;padding:18px}
+  .hero{position:relative;overflow:hidden;border-radius:28px;padding:30px;color:#fff;background:radial-gradient(circle at 88% 20%,rgba(196,181,253,.75),transparent 28%),linear-gradient(120deg,#191d6b,#6d28e8 65%,#8b5cf6);box-shadow:0 18px 42px rgba(76,29,149,.28)}
+  .hero h2{font-size:36px;margin:0 0 12px;max-width:620px}.hero p{font-size:18px;line-height:1.55;margin:0;max-width:600px;color:#ede9fe}
+  .hero-art{position:absolute;right:28px;bottom:18px;width:220px;height:150px}
+  .laptop{position:absolute;right:18px;bottom:28px;width:170px;height:112px;border:7px solid #ddd6fe;border-radius:14px;background:linear-gradient(145deg,#312e81,#7c3aed);display:grid;place-items:center;font-size:54px}
+  .laptop:after{content:"";position:absolute;left:-24px;right:-24px;bottom:-18px;height:14px;border-radius:0 0 18px 18px;background:#c4b5fd}
+  .key-float{position:absolute;right:0;bottom:0;width:72px;height:72px;border-radius:20px;background:linear-gradient(145deg,#a78bfa,#7c3aed);display:grid;place-items:center;font-size:36px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px;position:relative;z-index:2}
+  .chip{display:inline-flex;gap:8px;align-items:center;padding:10px 14px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);font-weight:700}
+  .card{background:#fff;border-radius:26px;padding:26px;margin-top:20px;box-shadow:0 12px 34px rgba(15,27,61,.08);border:1px solid #eef0f7}
+  .card-head{display:flex;gap:16px;align-items:flex-start}.card-icon{width:58px;height:58px;flex:0 0 58px;border-radius:17px;background:linear-gradient(145deg,#8b5cf6,#6d28e8);color:#fff;display:grid;place-items:center;font-size:29px}
+  .card h3{font-size:28px;margin:2px 0 5px}.muted{color:#6b7280;line-height:1.5}.card-head p{margin:0;color:#6b7280;font-size:16px}
+  .form{margin-top:24px;display:grid;gap:18px}
+  .field{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:start}
+  .field-icon{width:52px;height:52px;border-radius:50%;background:#f3f4f6;display:grid;place-items:center;font-size:23px;color:#4b5563}
+  label{display:block;font-weight:800;font-size:16px;margin:2px 0 8px}.req{color:#dc2626}
+  input,select{width:100%;padding:16px;border:1.5px solid #d1d5db;border-radius:14px;font-size:16px;background:#fff;color:#111827}
+  input:focus,select:focus{outline:3px solid #ede9fe;border-color:#7c3aed}
+  .actions{display:grid;grid-template-columns:1fr 1.35fr;gap:16px;margin-top:4px}
+  button{border:0;border-radius:16px;padding:16px 18px;font-weight:900;font-size:17px;cursor:pointer}
+  .btn-reset{background:#fff;border:1.5px solid #d1d5db;color:#111827}
+  .btn-primary{background:linear-gradient(90deg,#6d28e8,#8b5cf6);color:#fff;box-shadow:0 12px 26px rgba(109,40,232,.28)}
+  .btn-light{background:#ede9fe;color:#5b21b6}.btn-danger{background:#fee2e2;color:#b91c1c}
+  .keybox{display:none;background:#ecfdf5;border:1px solid #86efac;border-radius:18px;padding:18px;margin-top:18px}
+  .keybox code{font-size:20px;font-weight:900;letter-spacing:.4px;word-break:break-all}
+  .row-between{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+  .search{margin-top:20px;position:relative}.search span{position:absolute;left:16px;top:15px;color:#6b7280;font-size:20px}.search input{padding-left:48px}
+  .tablewrap{overflow:auto;margin-top:18px;border:1px solid #eef0f7;border-radius:18px}
+  table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:16px 14px;border-bottom:1px solid #eef0f7;vertical-align:top}
+  th{background:#eef2ff;color:#374151;font-size:14px}td{font-size:15px}
+  .key-pill{display:inline-block;background:#eef2ff;border-radius:9px;padding:7px 9px;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800}
+  .pill{display:inline-block;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:900;background:#dcfce7;color:#166534}
+  .pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:#991b1b}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.row-actions button{padding:8px 10px;border-radius:10px;font-size:12px}
+  .bottom-nav{position:fixed;left:14px;right:14px;bottom:14px;z-index:30;max-width:1120px;margin:auto;background:#11143d;color:#fff;border-radius:28px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;box-shadow:0 18px 42px rgba(15,27,61,.35)}
+  .bottom-nav button{background:transparent;color:#e5e7eb;border-radius:20px;padding:12px 6px;font-size:14px}
+  .bottom-nav button.active{background:linear-gradient(90deg,#6d28e8,#8b5cf6);color:#fff}
+  .bottom-nav .nav-icon{display:block;font-size:24px;margin-bottom:3px}
+  .hidden{display:none!important}.error{color:#b91c1c;font-weight:800}.success{color:#166534;font-weight:800}
+  @media(max-width:760px){
+    .wrap{padding:14px}.hero{padding:24px}.hero h2{font-size:31px}.hero p{font-size:16px;max-width:78%}
+    .hero-art{right:2px;bottom:4px;transform:scale(.72);transform-origin:bottom right}
+    .brand h1{font-size:18px}.brand p{font-size:12px}.logo{width:46px;height:46px}.bell{display:none}
+    .card{padding:20px}.card h3{font-size:24px}.actions{grid-template-columns:1fr 1.25fr}
+  }
 </style>
 </head>
 <body>
+<header class="topbar">
+  <button class="icon-btn" aria-label="Menu">☰</button>
+  <div class="logo">☎</div>
+  <div class="brand">
+    <h1>WhatsApp Sender <span class="admin-badge">Admin</span></h1>
+    <p>License &amp; Access Management</p>
+  </div>
+  <button class="round-btn bell" aria-label="Notifications">🔔<span class="dot"></span></button>
+  <button class="round-btn" aria-label="Admin profile">👤</button>
+</header>
+
 <div class="wrap">
   <section class="hero">
-    <h1>WhatsApp Sender Admin</h1>
-    <p>License key generate karo: validity set karo (1 month / 3 month / custom days) aur kitne WhatsApp account add ho sakte hain wo limit set karo. Login kitne bhi device/browser se ho sakta hai; limit sirf WhatsApp accounts par lagegi.</p>
+    <h2>WhatsApp Sender Admin</h2>
+    <p>Generate &amp; manage license keys, set validity, WhatsApp account limits and control access for your customers.</p>
+    <div class="chips">
+      <span class="chip">🔑 Generate Keys</span>
+      <span class="chip">👥 Manage Access</span>
+      <span class="chip">🛡️ Secure &amp; Reliable</span>
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="laptop">☎</div><div class="key-float">🔑</div></div>
   </section>
 
   <section id="loginCard" class="card hidden">
-    <h2>Admin Login</h2>
-    <p class="muted">Admin password server par <b>ADMIN_PASSWORD</b> environment variable se set hota hai. Password chat me mat bhejo.</p>
-    <div class="grid" style="grid-template-columns:minmax(0,420px) auto;align-items:end">
-      <div><label for="adminPassword">Admin Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password"></div>
-      <button id="loginBtn">Login</button>
+    <div class="card-head">
+      <div class="card-icon">🔐</div>
+      <div><h3>Admin Login</h3><p>Enter the admin password to manage license keys.</p></div>
     </div>
-    <p id="loginMsg"></p>
+    <div class="form">
+      <div class="field">
+        <div class="field-icon">🔑</div>
+        <div><label for="adminPassword">Admin Password <span class="req">*</span></label>
+        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password"></div>
+      </div>
+      <button id="loginBtn" class="btn-primary">Login</button>
+      <p id="loginMsg"></p>
+    </div>
   </section>
 
   <main id="panel" class="hidden">
-    <section class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Generate License Key</h2><button id="logoutBtn" class="secondary">Admin Logout</button></div>
-      <p class="muted">Key ek hi baar dikhegi. Generate karke customer ko de do. Server par key plain text me save nahi hoti.</p>
-      <div class="grid">
-        <div><label for="label">Customer / Label</label><input id="label" placeholder="e.g. Rahul Traders"></div>
-        <div><label for="validity">Validity</label>
-          <select id="validity">
-            <option value="30">1 Month (30 days)</option>
-            <option value="90">3 Months (90 days)</option>
-            <option value="180">6 Months (180 days)</option>
-            <option value="365">1 Year (365 days)</option>
-            <option value="custom">Custom days</option>
-          </select>
-        </div>
-        <div id="customDaysWrap" class="hidden"><label for="customDays">Custom Days</label><input id="customDays" type="number" min="1" max="3650" value="30"></div>
-        <div><label for="maxAccounts">WhatsApp Account Limit</label><input id="maxAccounts" type="number" min="1" max="100" value="2"></div>
-        <div><label for="startsOnFirstUse">Validity Start</label>
-          <select id="startsOnFirstUse">
-            <option value="true">First login se start</option>
-            <option value="false">Aaj se start</option>
-          </select>
-        </div>
+    <section class="card" id="generateSection">
+      <div class="card-head">
+        <div class="card-icon">🔑</div>
+        <div><h3>Generate License Key</h3><p>Create a new license key for your customer</p></div>
       </div>
-      <div class="row" style="margin-top:16px"><button id="generateBtn">Generate Key</button><span id="generateMsg"></span></div>
-      <div id="keyBox" class="keybox">
-        <div class="muted">Generated key — copy karke customer ko de do:</div>
-        <p><code id="generatedKey"></code></p>
-        <button id="copyKeyBtn" class="dark">Copy Key</button>
+      <div class="form">
+        <div class="field">
+          <div class="field-icon">👤</div>
+          <div><label for="label">Customer / Label <span class="req">*</span></label>
+          <input id="label" placeholder="e.g. Rahul Traders"></div>
+        </div>
+        <div class="field">
+          <div class="field-icon">📅</div>
+          <div><label for="validity">Validity <span class="req">*</span></label>
+            <select id="validity">
+              <option value="30">1 Month (30 Days)</option>
+              <option value="90">3 Months (90 Days)</option>
+              <option value="180">6 Months (180 Days)</option>
+              <option value="365">1 Year (365 Days)</option>
+              <option value="custom">Custom Days</option>
+            </select>
+          </div>
+        </div>
+        <div class="field hidden" id="customDaysWrap">
+          <div class="field-icon">🗓️</div>
+          <div><label for="customDays">Custom Days <span class="req">*</span></label>
+          <input id="customDays" type="number" min="1" max="3650" value="30"></div>
+        </div>
+        <div class="field">
+          <div class="field-icon">☎</div>
+          <div><label for="maxAccounts">WhatsApp Account Limit <span class="req">*</span></label>
+          <input id="maxAccounts" type="number" min="1" max="100" value="2"></div>
+        </div>
+        <div class="field">
+          <div class="field-icon">⚡</div>
+          <div><label for="startsOnFirstUse">Validity Start <span class="req">*</span></label>
+            <select id="startsOnFirstUse">
+              <option value="true">Start from First Login</option>
+              <option value="false">Start from Today</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="resetBtn" class="btn-reset">↻ Reset</button>
+          <button id="generateBtn" class="btn-primary">🔑 Generate Key</button>
+        </div>
+        <p id="generateMsg"></p>
+        <div id="keyBox" class="keybox">
+          <div class="muted">Generated key — copy it and give it to the customer:</div>
+          <p><code id="generatedKey"></code></p>
+          <button id="copyKeyBtn" class="btn-light">Copy Key</button>
+        </div>
       </div>
     </section>
 
-    <section class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">All License Keys</h2><button id="refreshBtn" class="secondary">Refresh</button></div>
-      <p class="muted">Key delete/revoke/change karte hi us key se login hue saare browser/device logout ho jayenge. Purani key dobara daalne par kaam nahi karegi.</p>
+    <section class="card" id="keysSection">
+      <div class="row-between">
+        <div class="card-head">
+          <div class="card-icon">▦</div>
+          <div><h3>All License Keys</h3><p>View, search and manage all generated keys</p></div>
+        </div>
+        <button id="refreshBtn" class="btn-light">↻ Refresh</button>
+      </div>
+      <div class="search"><span>⌕</span><input id="searchInput" placeholder="Search by customer or key..."></div>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Customer</th><th>Key</th><th>Status</th><th>Validity / Expiry</th><th>WhatsApp Accounts</th><th>Login Sessions</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Customer / Label</th><th>License Key</th><th>Validity</th><th>WA Limit</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody id="licenseRows"></tbody>
         </table>
       </div>
       <p id="listMsg"></p>
     </section>
+
+    <section class="card" id="settingsSection">
+      <div class="row-between">
+        <div class="card-head">
+          <div class="card-icon">⚙️</div>
+          <div><h3>Settings</h3><p>Admin session and access control</p></div>
+        </div>
+        <button id="logoutBtn" class="btn-danger">Admin Logout</button>
+      </div>
+      <p class="muted">Login devices are unlimited. The limit applies only to WhatsApp accounts added under a key. Deleting, revoking or changing a key logs out every browser using that key.</p>
+    </section>
   </main>
 </div>
+
+<nav class="bottom-nav" aria-label="Admin navigation">
+  <button class="active" data-target="top"><span class="nav-icon">⌂</span>Dashboard</button>
+  <button data-target="generateSection"><span class="nav-icon">🔑</span>Generate Key</button>
+  <button data-target="keysSection"><span class="nav-icon">▦</span>All Keys</button>
+  <button data-target="settingsSection"><span class="nav-icon">⚙️</span>Settings</button>
+</nav>
+
 <script>
 const $ = (id) => document.getElementById(id);
+let allLicenses = [];
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmtDate(value) { return value ? new Date(value).toLocaleString('en-IN') : '—'; }
 function statusPill(status) {
   const cls = status === 'active' ? '' : status === 'not_activated' ? 'warn' : 'bad';
-  const label = { active:'Active', not_activated:'Not activated', expired:'Expired', revoked:'Revoked' }[status] || status;
+  const label = { active:'Active', not_activated:'Not Activated', expired:'Expired', revoked:'Revoked' }[status] || status;
   return `<span class="pill ${cls}">${label}</span>`;
 }
 async function checkLogin() {
@@ -102,36 +220,45 @@ async function checkLogin() {
   } catch (error) {
     $('panel').classList.add('hidden');
     $('loginCard').classList.remove('hidden');
-    if (/not set/i.test(error.message)) $('loginMsg').innerHTML = `<span class="error">${error.message}</span>`;
+    if (/not set/i.test(error.message)) $('loginMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`;
   }
 }
-async function loadLicenses() {
-  const { licenses } = await api('/api/admin/licenses');
+function renderLicenses() {
+  const query = $('searchInput').value.trim().toLowerCase();
+  const licenses = allLicenses.filter((license) => !query ||
+    String(license.label || '').toLowerCase().includes(query) ||
+    `${license.keyPrefix}-${license.keyLast4}`.toLowerCase().includes(query) ||
+    String(license.status || '').toLowerCase().includes(query));
   $('licenseRows').innerHTML = licenses.length ? licenses.map((license) => `
     <tr>
       <td><b>${escapeHtml(license.label || '—')}</b><br><span class="muted">Created: ${fmtDate(license.createdAt)}</span></td>
-      <td><code>${license.keyPrefix}-••••-••••-••••-${license.keyLast4}</code></td>
-      <td>${statusPill(license.status)}</td>
-      <td>${license.validityDays} days<br><span class="muted">${license.expiresAt ? 'Expiry: ' + fmtDate(license.expiresAt) : 'First login se start hogi'}</span></td>
+      <td><span class="key-pill">${license.keyPrefix}-••••-${license.keyLast4}</span><br><span class="muted">Sessions: ${license.activeLoginSessions}</span></td>
+      <td><b>${license.validityDays} Days</b><br><span class="muted">${license.expiresAt ? 'Expiry: ' + fmtDate(license.expiresAt) : 'Starts on first login'}</span></td>
       <td><b>${license.usedWhatsAppAccounts} / ${license.maxWhatsAppAccounts}</b></td>
-      <td>${license.activeLoginSessions}</td>
-      <td><div class="actions">
-        <button class="secondary" onclick="changeKey('${license.id}')">Change Key</button>
-        <button class="secondary" onclick="extendKey('${license.id}')">+30 Days</button>
-        <button class="secondary" onclick="editLimit('${license.id}', ${license.maxWhatsAppAccounts})">Edit Limit</button>
+      <td>${statusPill(license.status)}</td>
+      <td><div class="row-actions">
+        <button class="btn-light" onclick="changeKey('${license.id}')">Change Key</button>
+        <button class="btn-light" onclick="extendKey('${license.id}')">+30 Days</button>
+        <button class="btn-light" onclick="editLimit('${license.id}', ${license.maxWhatsAppAccounts})">Edit Limit</button>
         ${license.status === 'revoked'
-          ? `<button onclick="reactivateKey('${license.id}')">Reactivate</button>`
-          : `<button class="danger" onclick="revokeKey('${license.id}')">Revoke</button>`}
-        <button class="danger" onclick="deleteKey('${license.id}')">Delete</button>
+          ? `<button class="btn-primary" onclick="reactivateKey('${license.id}')">Reactivate</button>`
+          : `<button class="btn-danger" onclick="revokeKey('${license.id}')">Revoke</button>`}
+        <button class="btn-danger" onclick="deleteKey('${license.id}')">Delete</button>
       </div></td>
-    </tr>`).join('') : '<tr><td colspan="7" class="muted">Abhi koi key generate nahi hui hai.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="6" class="muted">No license keys found.</td></tr>';
 }
-function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function loadLicenses() {
+  const data = await api('/api/admin/licenses');
+  allLicenses = data.licenses || [];
+  renderLicenses();
+}
 function showGeneratedKey(key) {
   $('generatedKey').textContent = key;
   $('keyBox').style.display = 'block';
+  $('keyBox').scrollIntoView({ behavior:'smooth', block:'center' });
 }
 $('validity').addEventListener('change', () => $('customDaysWrap').classList.toggle('hidden', $('validity').value !== 'custom'));
+$('searchInput').addEventListener('input', renderLicenses);
 $('loginBtn').addEventListener('click', async () => {
   try {
     await api('/api/admin/login', { method:'POST', body: JSON.stringify({ password: $('adminPassword').value }) });
@@ -142,6 +269,11 @@ $('loginBtn').addEventListener('click', async () => {
 $('adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await api('/api/admin/logout', { method:'POST', body:'{}' }); await checkLogin(); });
 $('refreshBtn').addEventListener('click', loadLicenses);
+$('resetBtn').addEventListener('click', () => {
+  $('label').value = ''; $('validity').value = '30'; $('customDays').value = '30';
+  $('maxAccounts').value = '2'; $('startsOnFirstUse').value = 'true';
+  $('customDaysWrap').classList.add('hidden'); $('generateMsg').textContent = '';
+});
 $('generateBtn').addEventListener('click', async () => {
   try {
     const validityDays = $('validity').value === 'custom' ? Number($('customDays').value) : Number($('validity').value);
@@ -152,38 +284,47 @@ $('generateBtn').addEventListener('click', async () => {
       startsOnFirstUse: $('startsOnFirstUse').value === 'true'
     })});
     showGeneratedKey(result.key);
-    $('generateMsg').innerHTML = '<span class="success">Key generate ho gayi.</span>';
+    $('generateMsg').innerHTML = '<span class="success">License key generated successfully.</span>';
     await loadLicenses();
   } catch (error) { $('generateMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`; }
 });
 $('copyKeyBtn').addEventListener('click', async () => {
   await navigator.clipboard.writeText($('generatedKey').textContent);
-  $('generateMsg').innerHTML = '<span class="success">Key copy ho gayi.</span>';
+  $('generateMsg').innerHTML = '<span class="success">License key copied.</span>';
 });
 async function changeKey(id) {
-  if (!confirm('Key change karte hi purani key band ho jayegi aur saare login logout ho jayenge. Continue?')) return;
+  if (!confirm('Changing the key will stop the old key and log out every browser using it. Continue?')) return;
   const result = await api(`/api/admin/licenses/${id}/regenerate`, { method:'POST', body:'{}' });
   showGeneratedKey(result.key);
   await loadLicenses();
 }
 async function revokeKey(id) {
-  if (!confirm('Key revoke karte hi saare login logout ho jayenge. Continue?')) return;
+  if (!confirm('Revoking the key will log out every browser using it. Continue?')) return;
   await api(`/api/admin/licenses/${id}/revoke`, { method:'POST', body:'{}' });
   await loadLicenses();
 }
 async function reactivateKey(id) { await api(`/api/admin/licenses/${id}/reactivate`, { method:'POST', body:'{}' }); await loadLicenses(); }
 async function deleteKey(id) {
-  if (!confirm('Key delete karte hi purani key kabhi kaam nahi karegi aur saare login logout ho jayenge. Continue?')) return;
+  if (!confirm('Deleting the key will stop it permanently and log out every browser using it. Continue?')) return;
   await api(`/api/admin/licenses/${id}`, { method:'DELETE' });
   await loadLicenses();
 }
 async function extendKey(id) { await api(`/api/admin/licenses/${id}/extend`, { method:'POST', body: JSON.stringify({ days:30 }) }); await loadLicenses(); }
 async function editLimit(id, current) {
-  const value = prompt('WhatsApp account limit kitni rakhein?', current);
+  const value = prompt('Enter the WhatsApp account limit:', current);
   if (value === null) return;
   await api(`/api/admin/licenses/${id}/update`, { method:'POST', body: JSON.stringify({ maxWhatsAppAccounts:Number(value) }) });
   await loadLicenses();
 }
+document.querySelectorAll('.bottom-nav button').forEach((button) => {
+  button.addEventListener('click', () => {
+    document.querySelectorAll('.bottom-nav button').forEach((item) => item.classList.remove('active'));
+    button.classList.add('active');
+    const target = button.dataset.target;
+    if (target === 'top') window.scrollTo({ top:0, behavior:'smooth' });
+    else document.getElementById(target)?.scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+});
 checkLogin();
 </script>
 </body>
