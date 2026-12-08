@@ -11,6 +11,24 @@ npm start
 
 Open `http://localhost:3000`.
 
+## For AI agents
+
+If another AI has been given access to this app, it can understand and operate
+the whole thing from its own sandbox, with no human help:
+
+- **Operator guide:** `docs/agent-guide.md` — step-by-step: run locally,
+  connect WhatsApp (QR / pairing code), send messages, send to Chat IDs,
+  add group members, check status and logs, and the key limits.
+- **Machine-readable spec:** `GET /api/openapi.json` (served from
+  `docs/openapi.json`) — OpenAPI 3.0 for every endpoint.
+- **Repo notes for agents:** `AGENTS.md` at the repo root — project layout,
+  tests, and deploy notes.
+
+Honest notes, in short: there is currently **no auth** on any endpoint; this
+is **WhatsApp Web automation, not the official API**, so ban/logout risk is
+real and nothing here makes a ban impossible. Only message people who agreed
+to be contacted.
+
 ## Connect WhatsApp
 
 1. Add a profile with a name and phone number.

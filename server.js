@@ -252,6 +252,13 @@ app.get('/api/version', (req, res) => {
   res.json({ name: 'whatsapp-agent-sender', version: require('./package.json').version, updateAvailable: false });
 });
 
+// Machine-readable API spec for AI agents: an agent that is given
+// access to this app can read this file (or docs/agent-guide.md) and
+// operate the whole API from its own sandbox, with no human help.
+app.get('/api/openapi.json', (req, res) => {
+  res.sendFile(path.join(__dirname, 'docs', 'openapi.json'));
+});
+
 app.post('/api/templates', (req, res) => {
   const templates = readJson('templates.json', []);
   const template = { id: `template-${Date.now()}`, name: req.body.name || 'Template', message: req.body.message || '', createdAt: new Date().toISOString() };
