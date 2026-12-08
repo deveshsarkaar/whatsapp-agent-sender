@@ -201,6 +201,24 @@
       <p id="listMsg"></p>
     </section>
 
+    <section class="card" id="accountsSection">
+      <div class="row-between">
+        <div class="card-head">
+          <div class="card-icon">☎</div>
+          <div><h3>Existing WhatsApp Accounts</h3><p>Assign an already connected account to a license key without disconnecting it</p></div>
+        </div>
+        <button id="refreshProfilesBtn" class="btn-light">↻ Refresh</button>
+      </div>
+      <p class="muted">Accounts created before license keys are shown as Owner / Unassigned. Generate a key, select it here, and assign the account. The WhatsApp session and data stay exactly where they are.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>WhatsApp Account</th><th>Status</th><th>Assigned To</th><th>Assign License Key</th><th>Action</th></tr></thead>
+          <tbody id="profileRows"></tbody>
+        </table>
+      </div>
+      <p id="profileMsg"></p>
+    </section>
+
     <section class="card" id="settingsSection">
       <div class="row-between">
         <div class="card-head">
@@ -224,6 +242,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let allLicenses = [];
+let allProfiles = [];
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
   const data = await res.json().catch(() => ({}));
@@ -283,6 +302,44 @@ async function loadLicenses() {
   const data = await api('/api/admin/licenses');
   allLicenses = data.licenses || [];
   renderLicenses();
+  await loadProfiles();
+}
+function renderProfiles() {
+  $('profileRows').innerHTML = allProfiles.length ? allProfiles.map((profile) => `
+    <tr>
+      <td><b>${escapeHtml(profile.name || 'WhatsApp Account')}</b><br><span class="muted">${escapeHtml(profile.phone || 'Phone not available')}</span></td>
+      <td>${profile.connected ? '<span class="pill">Connected</span>' : `<span class="pill warn">${escapeHtml(profile.status || 'Disconnected')}</span>`}</td>
+      <td>${profile.licenseId ? `<b>${escapeHtml(profile.licenseLabel || 'License Customer')}</b>` : '<b>Owner / Unassigned</b>'}</td>
+      <td><select id="assign-${profile.id}">
+        <option value="">Select license key</option>
+        ${allLicenses.map((license) => `<option value="${license.id}" ${license.id === profile.licenseId ? 'selected' : ''}>${escapeHtml(license.label || 'License Customer')} — ${license.keyPrefix}-••••-${license.keyLast4} (${license.usedWhatsAppAccounts}/${license.maxWhatsAppAccounts})</option>`).join('')}
+      </select></td>
+      <td><div class="row-actions">
+        <button class="btn-primary" onclick="assignProfile('${profile.id}')">Assign</button>
+        ${profile.licenseId ? `<button class="btn-light" onclick="unassignProfile('${profile.id}')">Move to Owner</button>` : ''}
+      </div></td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted">No WhatsApp accounts found.</td></tr>';
+}
+async function loadProfiles() {
+  const data = await api('/api/admin/profiles');
+  allProfiles = data.profiles || [];
+  renderProfiles();
+}
+async function assignProfile(profileId) {
+  const licenseId = document.getElementById(`assign-${profileId}`).value;
+  if (!licenseId) { $('profileMsg').innerHTML = '<span class="error">Select a license key first.</span>'; return; }
+  if (!confirm('Assign this connected WhatsApp account to the selected license key? The session and data will stay connected.')) return;
+  try {
+    await api(`/api/admin/licenses/${licenseId}/assign-profile`, { method:'POST', body: JSON.stringify({ profileId }) });
+    $('profileMsg').innerHTML = '<span class="success">WhatsApp account assigned successfully. It will stay connected.</span>';
+    await loadLicenses();
+  } catch (error) { $('profileMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`; }
+}
+async function unassignProfile(profileId) {
+  if (!confirm('Move this WhatsApp account back to Owner / Unassigned? The session and data will stay connected.')) return;
+  await api(`/api/admin/profiles/${profileId}/unassign`, { method:'POST', body:'{}' });
+  $('profileMsg').innerHTML = '<span class="success">WhatsApp account moved to Owner / Unassigned.</span>';
+  await loadLicenses();
 }
 function showGeneratedKey(key) {
   $('generatedKey').textContent = key;
@@ -305,6 +362,7 @@ $('togglePassword').addEventListener('click', () => {
 $('adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await api('/api/admin/logout', { method:'POST', body:'{}' }); await checkLogin(); });
 $('refreshBtn').addEventListener('click', loadLicenses);
+$('refreshProfilesBtn').addEventListener('click', loadLicenses);
 $('resetBtn').addEventListener('click', () => {
   $('label').value = ''; $('validity').value = '30'; $('customDays').value = '30';
   $('maxAccounts').value = '2'; $('startsOnFirstUse').value = 'true';

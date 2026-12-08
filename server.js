@@ -576,6 +576,49 @@ app.post('/api/admin/licenses/:id/update', requireAdminHost, requireAdminSession
   } catch (error) { return res.status(400).json({ error: error.message }); }
 });
 
+
+app.get('/api/admin/profiles', requireAdminHost, requireAdminSession, async (req, res) => {
+  await manager.syncAllStates().catch(() => {});
+  const licensesById = new Map(licenseStore.listLicenses().map((license) => [license.id, license]));
+  const profiles = (manager.profiles().profiles || []).map((profile) => {
+    const state = manager.getProfileState(profile.id);
+    const license = profile.licenseId ? licensesById.get(profile.licenseId) : null;
+    return {
+      id: profile.id,
+      name: profile.name,
+      phone: profile.phone || state.info?.phone || '',
+      licenseId: profile.licenseId || null,
+      licenseLabel: license?.label || null,
+      status: state.status,
+      connected: Boolean(state.connected),
+      needsRelink: Boolean(state.needsRelink),
+      createdAt: profile.createdAt || null
+    };
+  });
+  res.json({ profiles });
+});
+
+app.post('/api/admin/licenses/:id/assign-profile', requireAdminHost, requireAdminSession, (req, res) => {
+  const license = licenseStore.getLicense(req.params.id);
+  if (!license) return res.status(404).json({ error: 'License not found' });
+  const profile = profileById(req.body?.profileId);
+  if (!profile) return res.status(404).json({ error: 'WhatsApp account not found' });
+  if ((profile.licenseId || null) !== license.id && usedWhatsAppAccounts(license.id) >= license.maxWhatsAppAccounts) {
+    return res.status(400).json({ error: `WhatsApp account limit reached (${usedWhatsAppAccounts(license.id)}/${license.maxWhatsAppAccounts}). Increase the key limit first.` });
+  }
+  try {
+    const result = manager.assignProfileToLicense(profile.id, license.id);
+    return res.json({ ok: true, profile: result.profile, previousLicenseId: result.previousLicenseId, licenseId: result.licenseId });
+  } catch (error) { return res.status(400).json({ error: error.message }); }
+});
+
+app.post('/api/admin/profiles/:id/unassign', requireAdminHost, requireAdminSession, (req, res) => {
+  try {
+    const result = manager.assignProfileToLicense(req.params.id, null);
+    return res.json({ ok: true, profile: result.profile, previousLicenseId: result.previousLicenseId, licenseId: null });
+  } catch (error) { return res.status(404).json({ error: error.message }); }
+});
+
 app.delete('/api/admin/licenses/:id', requireAdminHost, requireAdminSession, async (req, res) => {
   const result = licenseStore.deleteLicense(req.params.id);
   if (!result) return res.status(404).json({ error: 'License not found' });

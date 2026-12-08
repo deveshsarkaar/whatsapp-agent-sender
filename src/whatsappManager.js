@@ -531,6 +531,30 @@ class WhatsAppManager {
     return { activeProfileId: id };
   }
 
+  assignProfileToLicense(profileId, licenseId = null) {
+    const data = this.profiles();
+    const profile = (data.profiles || []).find((item) => item.id === profileId);
+    if (!profile) throw new Error('Profile not found');
+    const previousLicenseId = this.profileLicenseId(profile);
+    profile.licenseId = licenseId || null;
+    if (data.activeProfileId === profileId && profile.licenseId) {
+      data.activeProfileId = data.profiles.find((item) => item.id !== profileId && !this.profileLicenseId(item))?.id || null;
+    }
+    if (data.activeProfileByLicense) {
+      for (const [ownerLicenseId, activeId] of Object.entries(data.activeProfileByLicense)) {
+        if (activeId === profileId && ownerLicenseId !== profile.licenseId) {
+          data.activeProfileByLicense[ownerLicenseId] = data.profiles.find((item) => item.id !== profileId && this.profileLicenseId(item) === ownerLicenseId)?.id || null;
+        }
+      }
+    }
+    if (profile.licenseId && !data.activeProfileByLicense?.[profile.licenseId]) {
+      this.setActiveProfileForLicense(data, profile.licenseId, profileId);
+    }
+    if (!profile.licenseId && !data.activeProfileId) data.activeProfileId = profileId;
+    this.saveProfiles(data);
+    return { profile, previousLicenseId, licenseId: profile.licenseId };
+  }
+
   async stopProfileClient(id, reason = 'License is not active') {
     this.clearReconnectTimer(id);
     await this.destroyClient(id);

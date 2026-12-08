@@ -74,6 +74,24 @@ test('profile creation enforces WhatsApp account limit per license', () => {
   assert.equal(manager.profilesForLicense('lic-2').length, 1);
 });
 
+test('existing connected profile can be assigned to a license without changing its identity', () => {
+  const manager = new WhatsAppManager();
+  let data = {
+    activeProfileId: 'profile-existing',
+    activeProfileByLicense: {},
+    profiles: [{ id:'profile-existing', name:'Existing', phone:'+919876543210', licenseId:null, createdAt:'2026-12-08T00:00:00.000Z' }]
+  };
+  manager.profiles = () => JSON.parse(JSON.stringify(data));
+  manager.saveProfiles = (next) => { data = JSON.parse(JSON.stringify(next)); };
+  const result = manager.assignProfileToLicense('profile-existing', 'lic-1');
+  assert.equal(result.profile.id, 'profile-existing');
+  assert.equal(result.profile.licenseId, 'lic-1');
+  assert.equal(data.activeProfileId, null);
+  assert.equal(data.activeProfileByLicense['lic-1'], 'profile-existing');
+  assert.equal(manager.profilesForLicense('lic-1').length, 1);
+  assert.equal(manager.profilesForLicense(null).length, 0);
+});
+
 function request(port, { method = 'GET', path, host = 'whatsapp.softwarehub.tech', cookie = '', body } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : JSON.stringify(body);
