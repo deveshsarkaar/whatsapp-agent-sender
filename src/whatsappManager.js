@@ -102,7 +102,7 @@ function clearStaleChromiumLocks(sessionDir, options = {}) {
     stale = true;
   }
 
-  if (!stale) return { removed: [], active: true, lockTarget: target || null };
+  if (!stale) return { removed: [], active: true, lockTarget: target || null, pid: parsed?.pid || null };
 
   const removed = [];
   for (const name of CHROMIUM_SINGLETON_FILES) {
@@ -666,7 +666,17 @@ class WhatsAppManager {
     // Clear a stale Chromium lock left by an old container/process
     // before launching. If a live Chromium really owns this session,
     // do not fight it — surface the state and retry with backoff.
-    const lockResult = this.clearStaleProfileLocks(id);
+    let lockResult = this.clearStaleProfileLocks(id);
+    if (lockResult.active && lockResult.pid && !this.clients.has(id)) {
+      // Orphan Chromium from a previous client is holding this session.
+      // Kill only that lock owner, clear the lock, and start immediately
+      // instead of making the user wait through reconnect backoff.
+      try { process.kill(lockResult.pid, 'SIGTERM'); } catch {}
+      await sleep(1200);
+      try { process.kill(lockResult.pid, 'SIGKILL'); } catch {}
+      await sleep(300);
+      lockResult = this.clearStaleProfileLocks(id);
+    }
     if (lockResult.active) {
       this.setProfileState(id, {
         status: 'error',
@@ -734,7 +744,7 @@ class WhatsAppManager {
         executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
         timeout: BROWSER_LAUNCH_TIMEOUT_MS,
         protocolTimeout: BROWSER_LAUNCH_TIMEOUT_MS,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', ...(proxyOpts ? proxyOpts.args.filter((a) => !a.startsWith('--lang=')) : []), `--lang=${fingerprint.locale}`],
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-extensions', '--disable-sync', '--disable-default-apps', '--mute-audio', '--disable-features=Translate,MediaRouter,OptimizationHints', ...(proxyOpts ? proxyOpts.args.filter((a) => !a.startsWith('--lang=')) : []), `--lang=${fingerprint.locale}`],
         defaultViewport: fingerprint.viewport,
         env: { ...process.env, TZ: fingerprint.timezone }
       },
@@ -762,7 +772,7 @@ class WhatsAppManager {
     client.on('qr', async (qr) => {
       if (!isCurrentClient()) return;
       try {
-        const qrDataUrl = await QRCode.toDataURL(qr, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
+        const qrDataUrl = await QRCode.toDataURL(qr, { width: 300, margin: 2, errorCorrectionLevel: 'M' });
         if (!isCurrentClient()) return;
         this.setProfileState(id, { status: 'qr', qrDataUrl, pairingCode: null, error: null, qrUpdatedAt: new Date().toISOString() });
         appendLog({ type: 'qr', profileId: id });

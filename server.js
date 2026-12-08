@@ -833,6 +833,9 @@ app.post('/api/profiles', (req, res) => {
   try {
     const maxAccounts = req.auth?.isAdmin ? null : req.auth.license.maxWhatsAppAccounts;
     const profile = manager.createProfile(req.body.name, req.body.phone, authLicenseId(req), maxAccounts);
+    // Pre-warm Chromium/WhatsApp Web immediately so the QR is ready
+    // (or nearly ready) by the time the user taps QR Connect.
+    if (process.env.NODE_ENV !== 'test') manager.startProfile(profile.id, { connectMode: 'qr' }).catch(() => {});
     return res.json(profile);
   } catch (error) { return res.status(400).json({ error: error.message }); }
 });

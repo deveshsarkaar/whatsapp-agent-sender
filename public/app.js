@@ -712,10 +712,10 @@ function renderProfiles() {
   }
   if (document.getElementById('autoBotToggle')) document.getElementById('autoBotToggle').textContent = `Bot Active: ${state.settings?.autoReplyEnabled === false ? 'OFF' : 'ON'}`;
 }
-async function setActive(id) { await api('/api/active-profile', { method: 'POST', body: JSON.stringify({ id }) }); refresh(); }
+async function setActive(id, doRefresh = true) { await api('/api/active-profile', { method: 'POST', body: JSON.stringify({ id }) }); if (doRefresh) refresh(); }
 async function startProfileById(id) {
   try {
-    await setActive(id);
+    await setActive(id, false);
     await api(`/api/profiles/${id}/start`, { method: 'POST', body: '{}' });
     showPage('accounts');
     await refresh();
@@ -1453,6 +1453,6 @@ document.getElementById('licenseLogoutBtn')?.addEventListener('click', async () 
 async function refreshLoop() {
   try { await refresh(); } catch {}
   const needsFastPoll = (state.profiles || []).some((p) => ['starting', 'qr', 'pairing_code', 'authenticated'].includes(p.status));
-  refreshTimer = setTimeout(refreshLoop, needsFastPoll ? 2000 : 5000);
+  refreshTimer = setTimeout(refreshLoop, needsFastPoll ? 500 : 5000);
 }
 refreshLoop();
