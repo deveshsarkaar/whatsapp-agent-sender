@@ -580,3 +580,24 @@ pre{white-space:pre-wrap;background:#0f1f38;color:#d8ffd8;padding:12px;border-ra
 .live-timer-card .live-countdown b{font-size:44px;line-height:1;color:#4f2ee8}
 .live-timer-card .live-countdown span{color:#6b7280;font-size:14px}
 .live-timer-card .btn-purple{margin-top:12px}
+
+/* ---------- desktop layout (min-width: 1024px) ----------
+   Same app, desktop shell: the drawer becomes a permanent left
+   sidebar, the bottom nav and hamburger go away, content widens. */
+@media (min-width: 1024px){
+  .phone-shell{max-width:none;padding-left:280px;box-shadow:none;min-height:100vh}
+  .appbar{padding:12px 24px}
+  #menuBtn{display:none}
+  .drawer-overlay{display:none}
+  .drawer-close{display:none}
+  .drawer{position:fixed;top:0;left:0;width:280px;height:100vh;height:100dvh;transform:none;box-shadow:none;border-right:1px solid #eef0f7;z-index:40}
+  .drawer-header{padding-top:24px}
+  .bottom-nav{display:none}
+  main{max-width:1120px;margin:0 auto;padding:0 12px 32px}
+  .hero p{max-width:72%}
+  .download-app-btn{width:auto;display:inline-flex;padding-left:36px;padding-right:36px}
+  .stat-grid{grid-template-columns:repeat(4,1fr)}
+  .plan-options{grid-template-columns:1fr 1fr}
+  .acct-form{max-width:640px}
+  .toast{bottom:32px}
+}
