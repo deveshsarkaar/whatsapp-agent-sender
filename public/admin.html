@@ -53,6 +53,21 @@
   .bottom-nav button.active{background:linear-gradient(90deg,#6d28e8,#8b5cf6);color:#fff}
   .bottom-nav .nav-icon{display:block;font-size:24px;margin-bottom:3px}
   .hidden{display:none!important}.error{color:#b91c1c;font-weight:800}.success{color:#166534;font-weight:800}
+  .login-screen{min-height:100vh;padding:34px 18px 44px;background:radial-gradient(circle at 15% 0,#ddd6fe,transparent 34%),radial-gradient(circle at 90% 8%,#e9d5ff,transparent 30%),linear-gradient(180deg,#f5f3ff,#fff 58%,#ede9fe);text-align:center}
+  .login-logo{width:104px;height:104px;margin:8px auto 20px;border-radius:28px;background:linear-gradient(145deg,#8b5cf6,#5b21b6);display:grid;place-items:center;color:#fff;font-size:58px;box-shadow:0 20px 42px rgba(109,40,232,.32)}
+  .login-screen h1{font-size:42px;margin:0;color:#11143d}.login-screen h1 span{color:#6d28e8}
+  .login-pill{display:inline-block;margin-top:16px;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:9px 18px;font-weight:800}
+  .login-desc{max-width:620px;margin:22px auto 0;font-size:19px;line-height:1.55;color:#374151}
+  .login-features{max-width:720px;margin:30px auto;display:grid;grid-template-columns:repeat(3,1fr)}
+  .login-feature{padding:0 14px}.login-feature+.login-feature{border-left:1px solid #ddd6fe}
+  .login-feature-icon{width:72px;height:72px;margin:auto;border-radius:20px;background:#ede9fe;display:grid;place-items:center;font-size:34px}
+  .login-feature b{display:block;margin-top:12px;color:#11143d;line-height:1.35}
+  .login-card{max-width:760px;margin:auto;background:#fff;border-radius:30px;padding:30px;text-align:left;box-shadow:0 22px 54px rgba(76,29,149,.16)}
+  .login-info{display:flex;gap:14px;background:#f1edff;border-radius:18px;padding:18px;margin:24px 0;color:#312e81;line-height:1.5}
+  .password-wrap{position:relative}.password-wrap input{padding-left:52px;padding-right:54px}
+  .password-lock{position:absolute;left:17px;top:15px;font-size:21px}.eye-btn{position:absolute;right:8px;top:7px;background:transparent;padding:9px;font-size:20px}
+  .login-art{height:150px;margin-top:24px;position:relative;display:grid;place-items:center}
+  .login-art .laptop{position:relative;right:auto;bottom:auto}
   @media(max-width:760px){
     .wrap{padding:14px}.hero{padding:24px}.hero h2{font-size:31px}.hero p{font-size:16px;max-width:78%}
     .hero-art{right:2px;bottom:4px;transform:scale(.72);transform-origin:bottom right}
@@ -62,7 +77,34 @@
 </style>
 </head>
 <body>
-<header class="topbar">
+<section id="loginScreen" class="login-screen hidden">
+  <div class="login-logo">☎</div>
+  <h1>WhatsApp Sender <span>Admin</span></h1>
+  <div class="login-pill">License &amp; Access Management</div>
+  <p class="login-desc">Generate license keys, set validity (1 month / 3 month / custom days), manage WhatsApp account limits, and control access from any device or browser.</p>
+  <div class="login-features">
+    <div class="login-feature"><div class="login-feature-icon">🔑</div><b>Generate<br>License Keys</b></div>
+    <div class="login-feature"><div class="login-feature-icon">👥</div><b>Manage<br>Accounts</b></div>
+    <div class="login-feature"><div class="login-feature-icon">🛡️</div><b>Secure &amp;<br>Reliable</b></div>
+  </div>
+  <div class="login-card">
+    <div class="card-head">
+      <div class="card-icon">👥</div>
+      <div><h3>Admin Login</h3><p>Access the WhatsApp Sender Admin Panel</p></div>
+    </div>
+    <div class="login-info"><span>ⓘ</span><span>Admin password is set on the server using the <b>ADMIN_PASSWORD</b> environment variable.</span></div>
+    <label for="adminPassword">Admin Password</label>
+    <div class="password-wrap">
+      <span class="password-lock">🔒</span>
+      <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password">
+      <button type="button" id="togglePassword" class="eye-btn" aria-label="Show or hide password">👁️</button>
+    </div>
+    <button id="loginBtn" class="btn-primary" style="width:100%;margin-top:20px">➜ Login</button>
+    <p id="loginMsg"></p>
+    <div class="login-art" aria-hidden="true"><div class="laptop">☎</div><div class="key-float" style="right:calc(50% - 132px)">🔑</div></div>
+  </div>
+</section>
+<header class="topbar" id="appTopbar">
   <button class="icon-btn" aria-label="Menu">☰</button>
   <div class="logo">☎</div>
   <div class="brand">
@@ -73,7 +115,7 @@
   <button class="round-btn" aria-label="Admin profile">👤</button>
 </header>
 
-<div class="wrap">
+<div class="wrap" id="appWrap">
   <section class="hero">
     <h2>WhatsApp Sender Admin</h2>
     <p>Generate &amp; manage license keys, set validity, WhatsApp account limits and control access for your customers.</p>
@@ -83,22 +125,6 @@
       <span class="chip">🛡️ Secure &amp; Reliable</span>
     </div>
     <div class="hero-art" aria-hidden="true"><div class="laptop">☎</div><div class="key-float">🔑</div></div>
-  </section>
-
-  <section id="loginCard" class="card hidden">
-    <div class="card-head">
-      <div class="card-icon">🔐</div>
-      <div><h3>Admin Login</h3><p>Enter the admin password to manage license keys.</p></div>
-    </div>
-    <div class="form">
-      <div class="field">
-        <div class="field-icon">🔑</div>
-        <div><label for="adminPassword">Admin Password <span class="req">*</span></label>
-        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password"></div>
-      </div>
-      <button id="loginBtn" class="btn-primary">Login</button>
-      <p id="loginMsg"></p>
-    </div>
   </section>
 
   <main id="panel" class="hidden">
@@ -188,7 +214,7 @@
   </main>
 </div>
 
-<nav class="bottom-nav" aria-label="Admin navigation">
+<nav class="bottom-nav" id="appBottomNav" aria-label="Admin navigation">
   <button class="active" data-target="top"><span class="nav-icon">⌂</span>Dashboard</button>
   <button data-target="generateSection"><span class="nav-icon">🔑</span>Generate Key</button>
   <button data-target="keysSection"><span class="nav-icon">▦</span>All Keys</button>
@@ -214,12 +240,18 @@ function statusPill(status) {
 async function checkLogin() {
   try {
     await api('/api/admin/me');
-    $('loginCard').classList.add('hidden');
+    $('loginScreen').classList.add('hidden');
+    $('appTopbar').classList.remove('hidden');
+    $('appWrap').classList.remove('hidden');
+    $('appBottomNav').classList.remove('hidden');
     $('panel').classList.remove('hidden');
     await loadLicenses();
   } catch (error) {
     $('panel').classList.add('hidden');
-    $('loginCard').classList.remove('hidden');
+    $('appTopbar').classList.add('hidden');
+    $('appWrap').classList.add('hidden');
+    $('appBottomNav').classList.add('hidden');
+    $('loginScreen').classList.remove('hidden');
     if (/not set/i.test(error.message)) $('loginMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`;
   }
 }
@@ -265,6 +297,10 @@ $('loginBtn').addEventListener('click', async () => {
     $('adminPassword').value = '';
     await checkLogin();
   } catch (error) { $('loginMsg').innerHTML = `<span class="error">${escapeHtml(error.message)}</span>`; }
+});
+$('togglePassword').addEventListener('click', () => {
+  const input = $('adminPassword');
+  input.type = input.type === 'password' ? 'text' : 'password';
 });
 $('adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await api('/api/admin/logout', { method:'POST', body:'{}' }); await checkLogin(); });
